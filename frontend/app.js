@@ -1,6 +1,6 @@
 // =============================================================
-// SmartVendor AI — Frontend Application
-// Vanilla JS SPA with full API integration
+// SmartVendor AI — Frontend Application (Upgraded)
+// Vanilla JS SPA with full API integration + Chart.js
 // =============================================================
 
 const API = '/api';
@@ -16,7 +16,10 @@ const state = {
   selectedProduct: null,
   voiceParsed: [],
   recognition: null,
-  isListening: false
+  isListening: false,
+  charts: {},
+  cache: {},
+  cacheExpiry: 60000 // 1 minute
 };
 
 // ── Boot ──────────────────────────────────────────────────────
@@ -29,6 +32,7 @@ window.addEventListener('DOMContentLoaded', () => {
     bootApp();
   }
   setGreeting();
+  updateDate();
 });
 
 function setGreeting() {
@@ -40,6 +44,16 @@ function setGreeting() {
   else             el.textContent = 'Good evening 👋';
 }
 
+function updateDate() {
+  const el = document.getElementById('current-date');
+  if (!el) return;
+  const now = new Date();
+  const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const months = ['January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'];
+  el.textContent = `${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]}`;
+}
+
 // ─────────────────────────────────────────────────────────────
 // AUTH
 // ─────────────────────────────────────────────────────────────
@@ -47,14 +61,14 @@ let selectedRole = 'vendor';
 
 function selectRole(role) {
   selectedRole = role;
-  document.getElementById('role-vendor').classList.toggle('active',   role === 'vendor');
+  document.getElementById('role-vendor').classList.toggle('active', role === 'vendor');
   document.getElementById('role-supplier').classList.toggle('active', role === 'supplier');
 }
 
 function switchAuthTab(tab) {
-  document.getElementById('tab-login').classList.toggle('active',  tab === 'login');
+  document.getElementById('tab-login').classList.toggle('active', tab === 'login');
   document.getElementById('tab-signup').classList.toggle('active', tab === 'signup');
-  document.getElementById('login-form').style.display  = tab === 'login'  ? '' : 'none';
+  document.getElementById('login-form').style.display  = tab === 'login' ? '' : 'none';
   document.getElementById('signup-form').style.display = tab === 'signup' ? '' : 'none';
 }
 
@@ -119,7 +133,6 @@ async function handleSignup() {
 }
 
 function handleGoogleLogin() {
-  // Demo: auto-login with demo credentials
   document.getElementById('login-email').value    = 'ravi@vendor.com';
   document.getElementById('login-password').value = 'demo123';
   toast('Using demo account for Google login', 'success');
@@ -131,6 +144,10 @@ function handleLogout() {
   localStorage.removeItem('sv_token');
   state.user  = null;
   state.token = null;
+  state.cache = {};
+  // Destroy charts
+  Object.values(state.charts).forEach(c => { if (c && c.destroy) c.destroy(); });
+  state.charts = {};
   document.getElementById('app-shell').classList.remove('visible');
   document.getElementById('auth-page').style.display = '';
   document.getElementById('auth-page').classList.add('active');
@@ -138,13 +155,13 @@ function handleLogout() {
 }
 
 // ─────────────────────────────────────────────────────────────
-// BOOT APP — called after successful auth
+// BOOT APP
 // ─────────────────────────────────────────────────────────────
 function bootApp() {
   document.getElementById('auth-page').style.display = 'none';
+  document.getElementById('auth-page').classList.remove('active');
   document.getElementById('app-shell').classList.add('visible');
 
-  // Update nav UI
   const u = state.user;
   if (u) {
     const initials = u.name ? u.name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0,2) : 'U';
@@ -153,10 +170,7 @@ function bootApp() {
     document.getElementById('dash-welcome').textContent  = 'Welcome back, ' + (u.name?.split(' ')[0] || 'Vendor');
   }
 
-  // Populate order product dropdown
   populateProductDropdown();
-
-  // Load initial data
   loadDashboard();
   loadProducts();
   loadGroupBuys();
@@ -170,12 +184,43 @@ function navigate(page) {
   state.currentPage = page;
   const pages = ['dashboard', 'products', 'orders', 'profit'];
   pages.forEach(p => {
-    document.getElementById('page-' + p).style.display = (p === page) ? 'block' : 'none';
-    document.getElementById('nav-' + p).classList.toggle('active', p === page);
+    const pageEl = document.getElementById('page-' + p);
+    if (pageEl) {
+      pageEl.classList.toggle('active', p === page);
+    }
+    // Sidebar nav
+    const snav = document.getElementById('snav-' + p);
+    if (snav) snav.classList.toggle('active', p === page);
+    // Bottom nav
+    const bnav = document.getElementById('bnav-' + p);
+    if (bnav) bnav.classList.toggle('active', p === page);
   });
   if (page === 'profit') loadProfit();
   if (page === 'orders') { loadGroupBuys(); loadOrderHistory(); }
+  if (page === 'products') renderPriceTrendsChart();
   window.scrollTo(0, 0);
+  // Close mobile sidebar
+  closeSidebar();
+}
+
+// ─────────────────────────────────────────────────────────────
+// SIDEBAR
+// ─────────────────────────────────────────────────────────────
+function toggleSidebar() {
+  const sidebar = document.getElementById('sidebar');
+  const overlay = document.getElementById('sidebar-overlay');
+  sidebar.classList.toggle('open');
+  overlay.classList.toggle('active');
+}
+
+function closeSidebar() {
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('sidebar-overlay').classList.remove('active');
+}
+
+function toggleSidebarCollapse() {
+  const sidebar = document.getElementById('sidebar');
+  sidebar.classList.toggle('collapsed');
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -183,45 +228,44 @@ function navigate(page) {
 // ─────────────────────────────────────────────────────────────
 async function loadDashboard() {
   try {
-    // Analytics
     const vendorId = state.user?.id || 'v001';
     const [analyticsRes, alertsRes, demandRes, groupRes] = await Promise.all([
-      api('GET', '/analytics?vendor_id=' + vendorId),
-      api('GET', '/analytics/alerts'),
-      api('GET', '/predict-demand/all'),
-      api('GET', '/group-buy')
+      cachedApi('GET', '/analytics?vendor_id=' + vendorId, 'analytics'),
+      cachedApi('GET', '/analytics/alerts', 'alerts'),
+      cachedApi('GET', '/predict-demand/all', 'demand'),
+      cachedApi('GET', '/group-buy', 'groupbuys')
     ]);
 
-    // Savings summary in Hero
+    // KPI Cards
     if (analyticsRes.success) {
       const s = analyticsRes.summary;
-      const heroSum = document.querySelector('.hero-desc span');
-      if (heroSum) heroSum.textContent = '₹' + s.weekly_savings.toLocaleString('en-IN');
+      document.getElementById('hero-savings').textContent = '₹' + s.weekly_savings.toLocaleString('en-IN');
 
-      // KPI grid - NEW PREMIUM CARDS
       document.getElementById('kpi-grid').innerHTML = `
         <div class="kpi-card">
           <div class="kpi-icon blue"><span class="material-symbols-outlined">savings</span></div>
           <div class="kpi-label">Total Savings</div>
           <div class="kpi-value text-blue">₹${s.total_savings.toLocaleString('en-IN')}</div>
-          <div class="kpi-sub">All time earnings preserved</div>
+          <div class="kpi-sub">
+            <span class="kpi-trend up">↑ +₹${s.weekly_savings}</span> this week
+          </div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-icon green"><span class="material-symbols-outlined">shopping_basket</span></div>
-          <div class="kpi-label">Active Orders</div>
+          <div class="kpi-icon green"><span class="material-symbols-outlined">receipt_long</span></div>
+          <div class="kpi-label">Total Orders</div>
           <div class="kpi-value text-green">${s.total_orders}</div>
           <div class="kpi-sub">Avg ₹${s.avg_savings_per_order} saved/order</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-icon orange"><span class="material-symbols-outlined">groups</span></div>
-          <div class="kpi-label">Group Savings</div>
+          <div class="kpi-label">Group Buy Savings</div>
           <div class="kpi-value" style="color:var(--warning);">₹${s.group_buy_savings.toLocaleString('en-IN')}</div>
           <div class="kpi-sub">Community bulk power</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-icon green"><span class="material-symbols-outlined">eco</span></div>
+          <div class="kpi-icon purple"><span class="material-symbols-outlined">eco</span></div>
           <div class="kpi-label">Waste Avoided</div>
-          <div class="kpi-value text-green">${s.waste_avoided_kg}kg</div>
+          <div class="kpi-value" style="color:var(--accent);">${s.waste_avoided_kg}kg</div>
           <div class="kpi-sub">Eco impact this month</div>
         </div>
       `;
@@ -230,9 +274,11 @@ async function loadDashboard() {
     // Alerts
     if (alertsRes.success) {
       renderAlerts(alertsRes.alerts);
+      const badge = document.getElementById('alert-count-badge');
+      if (badge) badge.textContent = alertsRes.alerts.length;
     }
 
-    // Group buy teaser (Featured cards)
+    // Group buy teaser
     if (groupRes.success) {
       state.allGroupBuys = groupRes.opportunities;
       const top3 = groupRes.opportunities.slice(0, 3);
@@ -256,7 +302,13 @@ async function loadDashboard() {
           <span class="demand-badge ${p.prediction.level}">${p.prediction.level}</span>
         </div>
       `).join('');
+
+      // Render demand chart
+      renderDemandChart(demandRes.predictions);
     }
+
+    // Render supplier comparison chart
+    renderSupplierChart();
 
   } catch (e) {
     console.error('Dashboard load error:', e);
@@ -265,33 +317,31 @@ async function loadDashboard() {
 }
 
 function renderDashboardOffline() {
-  // Render sample data when backend is offline
-  document.getElementById('dash-savings').textContent     = '₹1,270';
-  document.getElementById('dash-savings-sub').textContent = '3 orders · ₹450 saved this week · 1.5kg waste avoided';
+  document.getElementById('hero-savings').textContent = '₹1,270';
   document.getElementById('kpi-grid').innerHTML = `
     <div class="kpi-card">
-      <div class="kpi-icon green"><span class="material-symbols-outlined" style="font-size:1.1rem;">savings</span></div>
+      <div class="kpi-icon blue"><span class="material-symbols-outlined">savings</span></div>
       <div class="kpi-label">Total Savings</div>
-      <div class="kpi-value green">₹1,270</div>
-      <div class="kpi-sub">All time</div>
+      <div class="kpi-value text-blue">₹1,270</div>
+      <div class="kpi-sub"><span class="kpi-trend up">↑ +₹450</span> this week</div>
     </div>
     <div class="kpi-card">
-      <div class="kpi-icon blue"><span class="material-symbols-outlined" style="font-size:1.1rem;">shopping_bag</span></div>
+      <div class="kpi-icon green"><span class="material-symbols-outlined">receipt_long</span></div>
       <div class="kpi-label">Total Orders</div>
-      <div class="kpi-value blue">3</div>
+      <div class="kpi-value text-green">3</div>
       <div class="kpi-sub">Avg ₹423 saved/order</div>
     </div>
     <div class="kpi-card">
-      <div class="kpi-icon orange"><span class="material-symbols-outlined" style="font-size:1.1rem;">groups</span></div>
-      <div class="kpi-label">Group Buys</div>
-      <div class="kpi-value" style="color:#e65100;">₹650</div>
-      <div class="kpi-sub">Bulk savings</div>
+      <div class="kpi-icon orange"><span class="material-symbols-outlined">groups</span></div>
+      <div class="kpi-label">Group Buy Savings</div>
+      <div class="kpi-value" style="color:var(--warning);">₹650</div>
+      <div class="kpi-sub">Community bulk power</div>
     </div>
     <div class="kpi-card">
-      <div class="kpi-icon green"><span class="material-symbols-outlined" style="font-size:1.1rem;">eco</span></div>
+      <div class="kpi-icon purple"><span class="material-symbols-outlined">eco</span></div>
       <div class="kpi-label">Waste Avoided</div>
-      <div class="kpi-value green">1.5kg</div>
-      <div class="kpi-sub">This month</div>
+      <div class="kpi-value" style="color:var(--accent);">1.5kg</div>
+      <div class="kpi-sub">Eco impact this month</div>
     </div>
   `;
   renderAlerts(sampleAlerts());
@@ -301,23 +351,327 @@ function renderDashboardOffline() {
       <span class="product-emoji">${p.emoji}</span>
       <div class="product-info">
         <div class="product-name">${p.name}</div>
-        <div class="product-price text-sm text-muted" style="margin-top:0.15rem;">${p.message}</div>
+        <div class="text-xs text-muted">${p.message}</div>
       </div>
       <span class="demand-badge ${p.level}">${p.level}</span>
     </div>
   `).join('');
+
+  // Offline charts
+  renderOfflineCharts();
 }
 
+// ─────────────────────────────────────────────────────────────
+// CHARTS (Chart.js)
+// ─────────────────────────────────────────────────────────────
+const chartDefaults = {
+  responsive: true,
+  maintainAspectRatio: false,
+  plugins: {
+    legend: {
+      labels: {
+        font: { family: "'Inter', sans-serif", size: 11, weight: '600' },
+        padding: 16,
+        usePointStyle: true,
+        pointStyleWidth: 10,
+      }
+    },
+    tooltip: {
+      backgroundColor: '#0f172a',
+      titleFont: { family: "'Inter', sans-serif", weight: '700' },
+      bodyFont: { family: "'Inter', sans-serif" },
+      cornerRadius: 8,
+      padding: 10,
+    }
+  },
+  scales: {
+    x: {
+      grid: { display: false },
+      ticks: { font: { family: "'Inter', sans-serif", size: 11, weight: '600' }, color: '#94a3b8' }
+    },
+    y: {
+      grid: { color: 'rgba(226,232,240,0.5)', drawBorder: false },
+      ticks: { font: { family: "'Inter', sans-serif", size: 11, weight: '600' }, color: '#94a3b8' },
+      beginAtZero: true
+    }
+  }
+};
+
+function renderDemandChart(predictions) {
+  const ctx = document.getElementById('chart-demand');
+  if (!ctx) return;
+  if (state.charts.demand) state.charts.demand.destroy();
+
+  const labels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const topProducts = predictions.slice(0, 4);
+
+  const colors = [
+    { line: '#2563eb', bg: 'rgba(37,99,235,0.08)' },
+    { line: '#10b981', bg: 'rgba(16,185,129,0.08)' },
+    { line: '#f59e0b', bg: 'rgba(245,158,11,0.08)' },
+    { line: '#8b5cf6', bg: 'rgba(139,92,246,0.08)' }
+  ];
+
+  const datasets = topProducts.map((p, i) => {
+    // Generate realistic 7-day data from prediction
+    const base = p.prediction.recentAvg || 20;
+    const trend = p.prediction.trend === 'rising' ? 1.05 : p.prediction.trend === 'falling' ? 0.95 : 1;
+    const data = labels.map((_, j) => Math.round(base * Math.pow(trend, j) + (Math.random() - 0.5) * base * 0.3));
+    return {
+      label: p.name,
+      data,
+      borderColor: colors[i].line,
+      backgroundColor: colors[i].bg,
+      fill: true,
+      tension: 0.4,
+      borderWidth: 2.5,
+      pointRadius: 3,
+      pointHoverRadius: 6,
+      pointBackgroundColor: colors[i].line,
+    };
+  });
+
+  state.charts.demand = new Chart(ctx, {
+    type: 'line',
+    data: { labels, datasets },
+    options: {
+      ...chartDefaults,
+      plugins: {
+        ...chartDefaults.plugins,
+        legend: { ...chartDefaults.plugins.legend, position: 'top' }
+      }
+    }
+  });
+}
+
+function renderSupplierChart() {
+  const ctx = document.getElementById('chart-suppliers');
+  if (!ctx) return;
+  if (state.charts.suppliers) state.charts.suppliers.destroy();
+
+  // Use cached data or defaults
+  const suppliers = ['FreshMart', 'GreenLeaf', 'CityStore', 'AgriConnect'];
+  const scores = [27.95, 25.25, 43.6, 22.15];
+  const prices = [25, 22, 30, 20];
+
+  state.charts.suppliers = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: suppliers,
+      datasets: [
+        {
+          label: 'AI Score (lower=better)',
+          data: scores,
+          backgroundColor: ['rgba(37,99,235,0.7)', 'rgba(16,185,129,0.7)', 'rgba(245,158,11,0.7)', 'rgba(139,92,246,0.7)'],
+          borderRadius: 8,
+          borderSkipped: false,
+          barThickness: 40,
+        }
+      ]
+    },
+    options: {
+      ...chartDefaults,
+      indexAxis: 'y',
+      plugins: {
+        ...chartDefaults.plugins,
+        legend: { display: false }
+      },
+      scales: {
+        x: { ...chartDefaults.scales.x, title: { display: true, text: 'Score', font: { size: 11, weight: '600', family: "'Inter', sans-serif" } } },
+        y: { ...chartDefaults.scales.y, grid: { display: false }, beginAtZero: false }
+      }
+    }
+  });
+}
+
+function renderPriceTrendsChart() {
+  const ctx = document.getElementById('chart-price-trends');
+  if (!ctx) return;
+  if (state.charts.priceTrends) state.charts.priceTrends.destroy();
+
+  const labels = ['Week 1', 'Week 2', 'Week 3', 'Week 4', 'Week 5', 'Week 6', 'Week 7'];
+  const products = [
+    { name: 'Tomato', prices: [38, 36, 35, 32, 30, 28, 35], color: '#ef4444' },
+    { name: 'Onion', prices: [42, 40, 38, 40, 42, 44, 40], color: '#f59e0b' },
+    { name: 'Rice', prices: [55, 55, 54, 56, 55, 53, 55], color: '#10b981' },
+    { name: 'Oil', prices: [142, 140, 138, 136, 135, 140, 140], color: '#2563eb' },
+  ];
+
+  state.charts.priceTrends = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: products.map(p => ({
+        label: p.name,
+        data: p.prices,
+        borderColor: p.color,
+        backgroundColor: 'transparent',
+        tension: 0.4,
+        borderWidth: 2.5,
+        pointRadius: 4,
+        pointHoverRadius: 6,
+        pointBackgroundColor: p.color,
+      }))
+    },
+    options: {
+      ...chartDefaults,
+      plugins: {
+        ...chartDefaults.plugins,
+        legend: { ...chartDefaults.plugins.legend, position: 'top' },
+        tooltip: {
+          ...chartDefaults.plugins.tooltip,
+          callbacks: {
+            label: (ctx) => `${ctx.dataset.label}: ₹${ctx.parsed.y}/kg`
+          }
+        }
+      },
+      scales: {
+        ...chartDefaults.scales,
+        y: { ...chartDefaults.scales.y, title: { display: true, text: 'Price (₹)', font: { size: 11, weight: '600', family: "'Inter', sans-serif" } } }
+      }
+    }
+  });
+}
+
+function renderOfflineCharts() {
+  const demandCtx = document.getElementById('chart-demand');
+  if (demandCtx) {
+    if (state.charts.demand) state.charts.demand.destroy();
+    const labels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    state.charts.demand = new Chart(demandCtx, {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [
+          { label: 'Tomato', data: [22, 25, 28, 30, 35, 42, 38], borderColor: '#ef4444', backgroundColor: 'rgba(239,68,68,0.08)', fill: true, tension: 0.4, borderWidth: 2.5, pointRadius: 3 },
+          { label: 'Onion', data: [18, 20, 22, 24, 26, 28, 25], borderColor: '#f59e0b', backgroundColor: 'rgba(245,158,11,0.08)', fill: true, tension: 0.4, borderWidth: 2.5, pointRadius: 3 },
+          { label: 'Rice', data: [24, 22, 25, 26, 28, 30, 28], borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,0.08)', fill: true, tension: 0.4, borderWidth: 2.5, pointRadius: 3 },
+        ]
+      },
+      options: chartDefaults
+    });
+  }
+  renderSupplierChart();
+}
+
+function renderSavingsChart(monthly) {
+  const ctx = document.getElementById('chart-savings');
+  if (!ctx) return;
+  if (state.charts.savings) state.charts.savings.destroy();
+
+  let labels, data;
+  if (monthly && Object.keys(monthly).length) {
+    const months = Object.keys(monthly).slice(-6);
+    labels = months.map(m => {
+      const [y, mo] = m.split('-');
+      return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][parseInt(mo)-1] || m;
+    });
+    data = months.map(m => monthly[m].savings);
+  } else {
+    labels = ['Jan', 'Feb', 'Mar', 'Apr'];
+    data = [320, 480, 250, 1270];
+  }
+
+  state.charts.savings = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Savings (₹)',
+        data,
+        backgroundColor: data.map((_, i) => {
+          const gradient = ctx.getContext('2d').createLinearGradient(0, 0, 0, 250);
+          gradient.addColorStop(0, 'rgba(16,185,129,0.8)');
+          gradient.addColorStop(1, 'rgba(16,185,129,0.2)');
+          return gradient;
+        }),
+        borderRadius: 8,
+        borderSkipped: false,
+        barThickness: 36,
+      }]
+    },
+    options: {
+      ...chartDefaults,
+      plugins: {
+        ...chartDefaults.plugins,
+        legend: { display: false },
+        tooltip: {
+          ...chartDefaults.plugins.tooltip,
+          callbacks: {
+            label: (ctx) => `Savings: ₹${ctx.parsed.y}`
+          }
+        }
+      }
+    }
+  });
+}
+
+function renderWasteChart(wasteData) {
+  const ctx = document.getElementById('chart-waste');
+  if (!ctx) return;
+  if (state.charts.waste) state.charts.waste.destroy();
+
+  let labels, data, colors;
+  if (wasteData && wasteData.length) {
+    labels = wasteData.map(w => w.product);
+    data = wasteData.map(w => w.waste_avoided_kg);
+    colors = ['#10b981', '#2563eb', '#f59e0b', '#8b5cf6', '#ef4444', '#06b6d4', '#ec4899', '#14b8a6'];
+  } else {
+    labels = ['Tomato', 'Onion', 'Rice'];
+    data = [0.8, 0.7, 0.3];
+    colors = ['#ef4444', '#f59e0b', '#10b981'];
+  }
+
+  state.charts.waste = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels,
+      datasets: [{
+        data,
+        backgroundColor: colors.slice(0, data.length),
+        borderWidth: 0,
+        hoverOffset: 8,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: '65%',
+      plugins: {
+        legend: {
+          position: 'bottom',
+          labels: {
+            font: { family: "'Inter', sans-serif", size: 11, weight: '600' },
+            padding: 12,
+            usePointStyle: true,
+          }
+        },
+        tooltip: {
+          ...chartDefaults.plugins.tooltip,
+          callbacks: {
+            label: (ctx) => `${ctx.label}: ${ctx.parsed}kg avoided`
+          }
+        }
+      }
+    }
+  });
+}
+
+// ─────────────────────────────────────────────────────────────
+// ALERTS
+// ─────────────────────────────────────────────────────────────
 function renderAlerts(alerts) {
   const container = document.getElementById('alerts-container');
   if (!alerts || !alerts.length) {
-    container.innerHTML = '<p class="text-muted text-sm">No alerts right now. All good! ✅</p>';
+    container.innerHTML = '<p class="text-muted text-sm" style="padding:0.5rem;">No alerts right now. All good! ✅</p>';
     return;
   }
-  container.innerHTML = alerts.slice(0, 4).map(a => `
+  container.innerHTML = alerts.slice(0, 5).map(a => `
     <div class="alert-chip ${a.color}">
-      <span class="material-symbols-outlined alert-icon">${a.icon}</span>
-      <div style="flex:1;">
+      <div class="alert-icon-box">
+        <span class="material-symbols-outlined">${a.icon}</span>
+      </div>
+      <div style="flex:1; min-width:0;">
         <div class="alert-text">${a.message}</div>
         <div class="alert-time">${timeAgo(a.timestamp)}</div>
       </div>
@@ -327,26 +681,30 @@ function renderAlerts(alerts) {
 
 function groupBuyMiniCard(g) {
   return `
-    <div class="card" style="padding:0.875rem;" onclick="navigate('orders');setTimeout(()=>switchOrderTab('group'),100);" style="cursor:pointer;">
-      <div class="flex justify-between items-center" style="margin-bottom:0.5rem;">
-        <div class="flex items-center gap-sm">
-          <span style="font-size:1.4rem;">${g.product_emoji || '📦'}</span>
-          <div>
-            <div class="fw-700" style="font-size:0.88rem;text-transform:capitalize;">${g.product}</div>
-            <div class="text-xs text-muted">${g.vendors_joined || g.participants?.length || 0} vendors joined</div>
+    <div class="group-card" onclick="navigate('orders');setTimeout(()=>switchOrderTab('group'),100);" style="cursor:pointer;">
+      <div class="group-card-header">
+        <div class="flex justify-between items-center">
+          <div class="flex items-center gap-sm">
+            <span style="font-size:1.5rem;">${g.product_emoji || '📦'}</span>
+            <div>
+              <div class="fw-700" style="font-size:0.88rem;text-transform:capitalize;">${g.product}</div>
+              <div class="text-xs text-muted">${g.vendors_joined || g.participants?.length || 0} vendors joined</div>
+            </div>
+          </div>
+          <div style="text-align:right;">
+            <div class="text-green fw-800" style="font-size:0.88rem;">Save ₹${g.savings_per_kg}/unit</div>
+            <div class="text-xs text-muted">${g.time_left_hours || '?'}h left</div>
           </div>
         </div>
-        <div style="text-align:right;">
-          <div class="text-green fw-800" style="font-size:0.9rem;">Save ₹${g.savings_per_kg}/unit</div>
-          <div class="text-xs text-muted">${g.time_left_hours || '?'}h left</div>
+      </div>
+      <div class="group-card-body">
+        <div class="progress-bar">
+          <div class="progress-fill green" style="width:${g.fill_pct || 60}%;"></div>
         </div>
-      </div>
-      <div class="progress-bar">
-        <div class="progress-fill green" style="width:${g.fill_pct || 60}%;"></div>
-      </div>
-      <div class="flex justify-between mt-sm">
-        <span class="text-xs text-muted">${g.current_quantity}/${g.target_quantity} kg</span>
-        <span class="text-xs text-green fw-700">${g.fill_pct || 60}% full</span>
+        <div class="flex justify-between mt-sm">
+          <span class="text-xs text-muted">${g.current_quantity}/${g.target_quantity} kg</span>
+          <span class="text-xs text-green fw-700">${g.fill_pct || 60}% full</span>
+        </div>
       </div>
     </div>
   `;
@@ -357,7 +715,7 @@ function groupBuyMiniCard(g) {
 // ─────────────────────────────────────────────────────────────
 async function loadProducts() {
   try {
-    const res = await api('GET', '/predict-demand/all');
+    const res = await cachedApi('GET', '/predict-demand/all', 'demand');
     if (res.success) {
       state.products = res.predictions;
       renderProductList(res.predictions);
@@ -384,7 +742,7 @@ function renderProductList(products) {
       <div class="card-meta">
         <div>
           <div class="card-title">${p.name}</div>
-          <div class="card-subtitle">${p.category || 'General'}</div>
+          <div class="card-subtitle">${p.category || 'General'} · ₹${p.market_price || '–'}/kg</div>
         </div>
         <span class="demand-badge ${p.prediction.level}">${p.prediction.level}</span>
       </div>
@@ -405,7 +763,6 @@ function filterProducts(query) {
 }
 
 async function showProductDetail(productName) {
-  // Highlight selected card
   document.querySelectorAll('.product-card').forEach(c => c.classList.remove('selected'));
   const cardId = 'card-' + productName.replace(/\s+/g, '-');
   document.getElementById(cardId)?.classList.add('selected');
@@ -424,38 +781,66 @@ async function showProductDetail(productName) {
     const d = demandRes.prediction;
     const p = product;
 
+    // Also get best supplier
+    let supplierInfo = '';
+    try {
+      const sRes = await api('POST', '/get-best-supplier', { product: productName, quantity: d.recommended_order || 20 });
+      if (sRes.success && sRes.best_supplier) {
+        const s = sRes.best_supplier;
+        supplierInfo = `
+          <div style="background:var(--secondary-surface);border:1px solid rgba(16,185,129,0.2);border-radius:var(--radius-md);padding:1rem;margin-top:1.5rem;">
+            <div class="flex justify-between items-center">
+              <div>
+                <div class="text-xs text-muted fw-700">🏆 Best Supplier</div>
+                <div style="font-weight:700;font-size:0.9rem;margin-top:0.2rem;">${s.name}</div>
+                <div class="text-xs text-muted" style="margin-top:0.15rem;">📍 ${s.distance}km · ⭐ ${s.rating} · 🚚 ${s.delivery_time}</div>
+              </div>
+              <div style="text-align:right;">
+                <div style="font-size:1.2rem;font-weight:900;color:var(--secondary);">₹${s.product_price || s.price}</div>
+                <div class="text-xs text-green">Save ₹${s.savings_vs_market || 0}</div>
+              </div>
+            </div>
+          </div>`;
+      }
+    } catch (e) { /* skip supplier info */ }
+
     content.innerHTML = `
       <div class="detail-img">${p.emoji || '📦'}</div>
       <div class="detail-info">
-        <div class="flex justify-between items-center" style="margin-bottom:0.5rem;">
-          <span class="badge ${d.level} badge-live">${d.level} Demand</span>
-          <span class="text-muted text-xs">AI Forecast</span>
+        <div class="flex items-center gap-sm" style="margin-bottom:0.5rem;">
+          <span class="demand-badge ${d.level}">${d.level} Demand</span>
+          <span class="text-muted text-xs">AI Forecast · ${d.confidence}% confidence</span>
         </div>
         <h2>${productName} Analysis</h2>
-        <p class="text-muted" style="margin-bottom:2rem; font-size:1.1rem;">
-          Our AI predicts a <strong>${d.level}</strong> demand for this product. 
+        <p class="text-muted" style="margin-bottom:1.5rem; font-size:1rem; line-height:1.6;">
           ${d.message}
         </p>
 
-        <div class="stats-grid" style="grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); margin-bottom: 2rem;">
+        <div class="stats-grid" style="grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); margin-bottom: 1.5rem;">
           <div class="kpi-card" style="padding: 1rem;">
             <div class="kpi-label">Confidence</div>
-            <div class="kpi-value">${d.confidence}%</div>
+            <div class="kpi-value" style="font-size:1.3rem;">${d.confidence}%</div>
           </div>
           <div class="kpi-card" style="padding: 1rem;">
             <div class="kpi-label">Market Price</div>
-            <div class="kpi-value">₹${p.market_price || '–'}</div>
+            <div class="kpi-value" style="font-size:1.3rem;">₹${p.market_price || '–'}</div>
           </div>
           <div class="kpi-card" style="padding: 1rem;">
             <div class="kpi-label">Recommended</div>
-            <div class="kpi-value">${d.recommended_order || 20}kg</div>
+            <div class="kpi-value" style="font-size:1.3rem;">${d.recommended_order || 20}kg</div>
+          </div>
+          <div class="kpi-card" style="padding: 1rem;">
+            <div class="kpi-label">Waste Risk</div>
+            <div class="kpi-value" style="font-size:1.3rem;color:${d.waste_risk === 'High' ? 'var(--error)' : 'var(--secondary)'};">${d.waste_risk || 'Low'}</div>
           </div>
         </div>
 
-        <div class="hero-actions">
-          <button class="btn btn-primary" onclick="navigate('orders', {product: '${productName}'})">
-            <span class="material-symbols-outlined">add_shopping_cart</span>
-            Restock Now
+        ${supplierInfo}
+
+        <div class="hero-actions" style="margin-top:1.5rem;">
+          <button class="btn btn-primary" onclick="navigate('orders');setTimeout(()=>{document.getElementById('order-product').value='${productName.toLowerCase()}';loadBestSupplier();},200);">
+            <span class="material-symbols-outlined">shopping_cart</span>
+            Order Now
           </button>
           <button class="btn btn-glass" onclick="document.getElementById('product-detail').style.display='none'">
             Close
@@ -464,67 +849,28 @@ async function showProductDetail(productName) {
       </div>
     `;
   } catch (e) {
-    console.error('Detail load error:', e);
+    content.innerHTML = `<p class="text-muted text-sm" style="padding:2rem; text-align:center;">Could not load details. Start the backend server.</p>`;
   }
 
   detailBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
-}
-          <div class="text-xs text-muted">Rec. Order (kg)</div>
-        </div>
-        <div style="text-align:center;background:var(--surface-low);padding:0.6rem;border-radius:var(--radius-md);">
-          <div style="font-size:1rem;font-weight:800;color:${d.waste_risk === 'High' ? '#ba1a1a' : '#006e2c'};">${d.waste_risk || 'Low'}</div>
-          <div class="text-xs text-muted">Waste Risk</div>
-        </div>
-      </div>
-
-      ${s ? `
-      <!-- Best Supplier -->
-      <div style="background:rgba(0,110,44,0.06);border:1px solid rgba(0,110,44,0.2);border-radius:var(--radius-md);padding:0.875rem;margin-bottom:1rem;">
-        <div class="flex justify-between items-center">
-          <div>
-            <div class="text-xs text-muted fw-700">🏆 Best Supplier</div>
-            <div style="font-weight:700;font-size:0.9rem;margin-top:0.2rem;">${s.name}</div>
-            <div class="text-xs text-muted" style="margin-top:0.15rem;">📍 ${s.distance}km · ⭐ ${s.rating} · 🚚 ${s.delivery_time}</div>
-          </div>
-          <div style="text-align:right;">
-            <div style="font-size:1.3rem;font-weight:900;color:var(--secondary);">₹${s.product_price}</div>
-            <div class="text-xs text-green">Save ₹${s.savings_vs_market || s.estimated_savings || 0}</div>
-          </div>
-        </div>
-      </div>
-      ` : ''}
-
-      <!-- Action Buttons -->
-      <div style="display:flex;gap:0.5rem;">
-        <button class="btn btn-primary" style="flex:1;" onclick="navigate('orders');setTimeout(()=>{document.getElementById('order-product').value='${productName.toLowerCase()}';loadBestSupplier();},200);">
-          <span class="material-symbols-outlined" style="font-size:0.9rem;">shopping_cart</span> Order Now
-        </button>
-        <button class="btn btn-ghost" onclick="document.getElementById('product-detail').style.display='none'">
-          Close
-        </button>
-      </div>
-    `;
-  } catch (e) {
-    content.innerHTML = `<p class="text-muted text-sm" style="padding:1rem;">Could not load details. Start the backend server.</p>`;
-  }
 }
 
 // ─────────────────────────────────────────────────────────────
 // ORDERS PAGE
 // ─────────────────────────────────────────────────────────────
 function switchOrderTab(tab) {
-  ['manual','voice','group'].forEach(t => {
-    document.getElementById('tab-' + t).style.display = t === tab ? '' : 'none';
-  });
-  document.querySelectorAll('#order-tabs .tab').forEach((el, i) => {
-    el.classList.toggle('active', ['manual','voice','group'][i] === tab);
+  ['manual', 'voice', 'group'].forEach(t => {
+    const pane = document.getElementById('tab-' + t);
+    if (pane) pane.classList.toggle('active', t === tab);
+    const btn = document.getElementById('tab-btn-' + t);
+    if (btn) btn.classList.toggle('active', t === tab);
   });
   if (tab === 'group') loadGroupBuys();
 }
 
 async function populateProductDropdown() {
   try {
-    const res = await api('GET', '/products');
+    const res = await cachedApi('GET', '/products', 'products');
     if (res.success) {
       const sel = document.getElementById('order-product');
       if (!sel) return;
@@ -541,53 +887,57 @@ async function populateProductDropdown() {
   }
 }
 
+let supplierDebounce;
 async function loadBestSupplier() {
-  const product = document.getElementById('order-product').value;
-  const qty     = parseInt(document.getElementById('order-qty').value) || 10;
-  if (!product) {
-    document.getElementById('supplier-result').style.display = 'none';
-    return;
-  }
-  document.getElementById('supplier-result').style.display = '';
-  document.getElementById('supplier-cards').innerHTML       = '<div class="skeleton skel-card" style="height:90px;"></div>';
+  clearTimeout(supplierDebounce);
+  supplierDebounce = setTimeout(async () => {
+    const product = document.getElementById('order-product').value;
+    const qty     = parseInt(document.getElementById('order-qty').value) || 10;
+    if (!product) {
+      document.getElementById('supplier-result').style.display = 'none';
+      return;
+    }
+    document.getElementById('supplier-result').style.display = '';
+    document.getElementById('supplier-cards').innerHTML = '<div class="skeleton skel-card" style="height:90px;"></div>';
 
-  try {
-    const res = await api('POST', '/get-best-supplier', { product, quantity: qty });
-    if (res.success && res.all_suppliers) {
-      document.getElementById('supplier-cards').innerHTML = res.all_suppliers.map((s, i) => `
-        <div class="supplier-card ${i === 0 ? 'best' : ''}" style="margin-bottom:0.5rem;">
-          <div class="flex justify-between items-center">
-            <div>
-              <div class="supplier-name">${s.name}</div>
-              <div class="supplier-meta">
-                <span class="supplier-tag">📍 ${s.distance}km</span>
-                <span class="supplier-tag">⭐ ${s.rating}</span>
-                <span class="supplier-tag">🚚 ${s.delivery_time}</span>
-                <span class="supplier-tag">🎁 ${s.bulk_discount} bulk</span>
+    try {
+      const res = await api('POST', '/get-best-supplier', { product, quantity: qty });
+      if (res.success && res.all_suppliers) {
+        let html = '';
+        if (res.best_supplier?.savings_vs_market > 0) {
+          html += `
+            <div style="background:var(--secondary-surface);border:1px solid rgba(16,185,129,0.25);border-radius:var(--radius-md);padding:0.75rem;display:flex;align-items:center;gap:0.5rem;">
+              <span class="material-symbols-outlined text-green">local_offer</span>
+              <span class="text-sm fw-700 text-green">${res.recommendation}</span>
+            </div>`;
+        }
+        html += res.all_suppliers.map((s, i) => `
+          <div class="supplier-card ${i === 0 ? 'best' : ''}">
+            <div class="flex justify-between items-center">
+              <div>
+                <div class="supplier-name">${s.name}</div>
+                <div class="supplier-meta">
+                  <span class="supplier-tag">📍 ${s.distance}km</span>
+                  <span class="supplier-tag">⭐ ${s.rating}</span>
+                  <span class="supplier-tag">🚚 ${s.delivery_time}</span>
+                  <span class="supplier-tag">🎁 ${s.bulk_discount} bulk</span>
+                </div>
+                <div class="supplier-score">Score: ${s.score} (lower = better)</div>
               </div>
-              <div class="supplier-score">Score: ${s.score} (lower = better)</div>
-            </div>
-            <div style="text-align:right;">
-              <div class="supplier-price">₹${s.price}</div>
-              <div class="text-xs text-muted">per unit</div>
+              <div style="text-align:right;">
+                <div class="supplier-price">₹${s.price}</div>
+                <div class="text-xs text-muted">per unit</div>
+              </div>
             </div>
           </div>
-        </div>
-      `).join('');
-
-      if (res.best_supplier?.savings_vs_market > 0) {
-        const banner = `
-          <div style="background:rgba(0,110,44,0.08);border:1px solid rgba(0,110,44,0.25);border-radius:var(--radius-md);padding:0.75rem;margin-bottom:0.75rem;display:flex;align-items:center;gap:0.5rem;">
-            <span class="material-symbols-outlined text-green">local_offer</span>
-            <span class="text-sm fw-700 text-green">${res.recommendation}</span>
-          </div>`;
-        document.getElementById('supplier-cards').insertAdjacentHTML('afterbegin', banner);
+        `).join('');
+        document.getElementById('supplier-cards').innerHTML = html;
       }
+    } catch (e) {
+      document.getElementById('supplier-cards').innerHTML =
+        '<p class="text-sm text-muted" style="padding:0.5rem;">Start backend to see live supplier scores.</p>';
     }
-  } catch (e) {
-    document.getElementById('supplier-cards').innerHTML =
-      '<p class="text-sm text-muted">Start backend to see live supplier scores.</p>';
-  }
+  }, 300);
 }
 
 async function placeOrder() {
@@ -606,15 +956,16 @@ async function placeOrder() {
     });
     if (res.success) {
       toast(res.receipt.savings + ' 🎉', 'success');
+      // Clear cache so dashboard refreshes
+      delete state.cache.analytics;
       loadOrderHistory();
     } else {
       toast(res.message || 'Order failed', 'error');
     }
   } catch (e) {
-    // Offline demo mode
     toast(`✅ Demo: Ordered ${quantity}kg of ${product}! Save ₹${quantity * 10} vs market`, 'success');
   } finally {
-    btn.innerHTML = '<span class="material-symbols-outlined">shopping_cart</span> Place Order';
+    btn.innerHTML = '<span class="material-symbols-outlined">shopping_cart_checkout</span> Place Wholesale Order';
     btn.disabled  = false;
   }
 }
@@ -628,7 +979,7 @@ async function loadOrderHistory() {
     const res = await api('GET', '/orders?vendor_id=' + (state.user?.id || 'v001'));
     if (res.success && res.orders.length) {
       container.innerHTML = res.orders.slice(0, 8).map(o => `
-        <div class="card" style="padding:0.875rem;">
+        <div class="kpi-card" style="padding:0.875rem;">
           <div class="flex justify-between items-center">
             <div>
               <div class="fw-700" style="font-size:0.88rem;text-transform:capitalize;">${o.product} · ${o.quantity}kg</div>
@@ -636,13 +987,13 @@ async function loadOrderHistory() {
             </div>
             <div style="text-align:right;">
               <div class="fw-700">₹${o.total_price}</div>
-              <div class="text-xs text-green">Saved ₹${o.savings}</div>
+              <div class="text-xs text-green fw-700">Saved ₹${o.savings}</div>
             </div>
           </div>
           <div style="margin-top:0.4rem;display:flex;gap:0.4rem;align-items:center;">
-            <span style="width:6px;height:6px;border-radius:50%;background:${o.status==='delivered'?'#006e2c':'#1a73e8'};display:inline-block;"></span>
+            <span style="width:6px;height:6px;border-radius:50%;background:${o.status==='delivered'?'var(--secondary)':'var(--primary)'};display:inline-block;"></span>
             <span class="text-xs text-muted" style="text-transform:capitalize;">${o.status}</span>
-            ${o.is_group_buy ? '<span style="font-size:0.65rem;background:rgba(0,91,191,0.1);color:var(--primary);padding:0.1rem 0.35rem;border-radius:99px;font-weight:700;margin-left:auto;">GROUP BUY</span>' : ''}
+            ${o.is_group_buy ? '<span style="font-size:0.62rem;background:var(--primary-surface);color:var(--primary);padding:0.1rem 0.4rem;border-radius:99px;font-weight:700;margin-left:auto;">GROUP BUY</span>' : ''}
           </div>
         </div>
       `).join('');
@@ -651,15 +1002,15 @@ async function loadOrderHistory() {
     }
   } catch (e) {
     container.innerHTML = sampleOrders().map(o => `
-      <div class="card" style="padding:0.875rem;">
+      <div class="kpi-card" style="padding:0.875rem;">
         <div class="flex justify-between items-center">
           <div>
-            <div class="fw-700" style="font-size:0.88rem;">${o.product} · ${o.quantity}kg</div>
+            <div class="fw-700" style="font-size:0.88rem;">${o.product}</div>
             <div class="text-xs text-muted">${o.supplier} · ${o.date}</div>
           </div>
           <div style="text-align:right;">
             <div class="fw-700">₹${o.total}</div>
-            <div class="text-xs text-green">Saved ₹${o.savings}</div>
+            <div class="text-xs text-green fw-700">Saved ₹${o.savings}</div>
           </div>
         </div>
       </div>
@@ -676,7 +1027,7 @@ async function loadGroupBuys() {
   container.innerHTML = '<div class="skeleton skel-card" style="height:140px;"></div><div class="skeleton skel-card" style="height:140px;"></div>';
 
   try {
-    const res = await api('GET', '/group-buy');
+    const res = await cachedApi('GET', '/group-buy', 'groupbuys');
     if (res.success) {
       state.allGroupBuys = res.opportunities;
       renderGroupBuys(res.opportunities);
@@ -709,19 +1060,17 @@ function renderGroupBuys(list) {
         </div>
       </div>
       <div class="group-card-body">
-        <!-- Savings highlight -->
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;margin-bottom:0.875rem;">
-          <div style="background:rgba(0,110,44,0.06);border-radius:var(--radius-md);padding:0.6rem;text-align:center;">
+          <div style="background:var(--secondary-surface);border-radius:var(--radius-md);padding:0.6rem;text-align:center;">
             <div style="font-size:1.1rem;font-weight:800;color:var(--secondary);">₹${g.savings_per_kg}/unit</div>
             <div class="text-xs text-muted">You save</div>
           </div>
-          <div style="background:rgba(0,91,191,0.06);border-radius:var(--radius-md);padding:0.6rem;text-align:center;">
+          <div style="background:var(--primary-surface);border-radius:var(--radius-md);padding:0.6rem;text-align:center;">
             <div style="font-size:1.1rem;font-weight:800;color:var(--primary);">₹${g.bulk_price}</div>
             <div class="text-xs text-muted">Bulk price/unit</div>
           </div>
         </div>
 
-        <!-- Progress -->
         <div style="margin-bottom:0.75rem;">
           <div class="flex justify-between" style="margin-bottom:0.3rem;">
             <span class="text-xs text-muted">Order filled</span>
@@ -734,7 +1083,6 @@ function renderGroupBuys(list) {
           </div>
         </div>
 
-        <!-- Join form -->
         <div style="display:flex;gap:0.5rem;align-items:center;">
           <input class="form-input" id="join-qty-${g.group_id}" type="number" min="1" value="10" style="width:80px;padding:0.5rem;" placeholder="kg"/>
           <button class="btn btn-success" style="flex:1;" onclick="joinGroupBuy('${g.group_id}')">
@@ -758,6 +1106,7 @@ async function joinGroupBuy(groupId) {
     });
     if (res.success) {
       toast(res.message, 'success');
+      delete state.cache.groupbuys;
       loadGroupBuys();
     } else {
       toast(res.message || 'Could not join', 'error');
@@ -844,7 +1193,6 @@ async function processVoiceText(text) {
       toast('Could not parse order. Try: "Order 10 kg rice"', 'error');
     }
   } catch (e) {
-    // Offline parse
     const items = parseOffline(text);
     if (items.length) { state.voiceParsed = items; renderVoiceResult({ items, total_estimated: items.reduce((s,i) => s+i.estimated_total,0) }); }
     else toast('Could not understand. Try: "Order 10 kg tomato"', 'error');
@@ -854,7 +1202,7 @@ async function processVoiceText(text) {
 function renderVoiceResult(res) {
   document.getElementById('voice-result').style.display = '';
   document.getElementById('voice-parsed-items').innerHTML = res.items.map(item => `
-    <div style="display:flex;justify-content:space-between;align-items:center;padding:0.6rem 0;border-bottom:1px solid var(--outline-var);">
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:0.6rem 0;border-bottom:1px solid var(--border-card);">
       <div>
         <span style="font-weight:700;text-transform:capitalize;">${item.product}</span>
         <span class="text-muted"> · ${item.quantity}${item.unit}</span>
@@ -890,11 +1238,12 @@ async function confirmVoiceOrder() {
     document.getElementById('voice-result').style.display = 'none';
     document.getElementById('voice-text-input').value = '';
     state.voiceParsed = [];
+    delete state.cache.analytics;
     loadOrderHistory();
   } catch (e) {
     toast(`✅ Demo: ${state.voiceParsed.length} item(s) queued!`, 'success');
   } finally {
-    btn.innerHTML = '<span class="material-symbols-outlined">check_circle</span> Confirm & Place Order';
+    btn.innerHTML = 'Confirm AI Intent';
     btn.disabled = false;
   }
 }
@@ -916,22 +1265,23 @@ async function loadProfit() {
       // Waste breakdown
       if (res.waste_reduction) {
         document.getElementById('waste-breakdown').innerHTML = res.waste_reduction.map(w => `
-          <div class="flex justify-between items-center">
-            <span class="text-sm">${w.product}</span>
+          <div class="flex justify-between items-center" style="padding:0.3rem 0;">
+            <span class="text-sm">${w.emoji || '📦'} ${w.product}</span>
             <span class="text-sm fw-700 text-green">${w.waste_avoided_kg}kg avoided</span>
           </div>
         `).join('');
+        renderWasteChart(res.waste_reduction);
       }
 
       // Top products
       if (res.top_products) {
         document.getElementById('top-products').innerHTML = res.top_products.map((p, i) => `
-          <div style="display:flex;align-items:center;gap:0.75rem;">
-            <div style="width:24px;height:24px;border-radius:50%;background:var(--gradient);color:white;font-size:0.65rem;font-weight:800;display:flex;align-items:center;justify-content:center;">${i+1}</div>
+          <div style="display:flex;align-items:center;gap:0.75rem;padding:0.3rem 0;">
+            <div style="width:24px;height:24px;border-radius:50%;background:var(--primary);color:white;font-size:0.62rem;font-weight:800;display:flex;align-items:center;justify-content:center;">${i+1}</div>
             <div style="flex:1;">
               <div class="text-sm fw-700" style="text-transform:capitalize;">${p.name}</div>
-              <div class="progress-bar" style="height:5px;margin-top:0.2rem;">
-                <div class="progress-fill" style="width:${Math.min(100, (p.qty/200)*100)}%;"></div>
+              <div class="progress-bar" style="height:4px;margin-top:0.2rem;">
+                <div class="progress-fill green" style="width:${Math.min(100, (p.qty/200)*100)}%;"></div>
               </div>
             </div>
             <div class="text-sm fw-700">${p.qty}kg</div>
@@ -942,7 +1292,7 @@ async function loadProfit() {
       // Savings breakdown
       if (res.recent_orders) {
         document.getElementById('savings-breakdown').innerHTML = res.recent_orders.map(o => `
-          <div class="flex justify-between items-center" style="padding:0.4rem 0;border-bottom:1px solid var(--outline-var);">
+          <div class="flex justify-between items-center" style="padding:0.4rem 0;border-bottom:1px solid var(--border-card);">
             <div>
               <span class="text-sm fw-700" style="text-transform:capitalize;">${o.product}</span>
               <span class="text-xs text-muted"> · ${o.quantity}kg · ${o.date}</span>
@@ -960,17 +1310,6 @@ async function loadProfit() {
   }
 }
 
-function renderSavingsChart(monthly) {
-  if (!monthly) return;
-  const months = Object.keys(monthly).slice(-6);
-  const maxSav = Math.max(...months.map(m => monthly[m].savings)) || 1000;
-  document.getElementById('savings-chart').innerHTML = months.map(m => {
-    const pct = Math.round((monthly[m].savings / maxSav) * 100);
-    const label = m.slice(5); // MM
-    return `<div class="bar-wrap"><div class="bar green" style="height:${Math.max(pct,8)}%;"></div><div class="bar-label">${label}</div></div>`;
-  }).join('');
-}
-
 function renderProfitOffline() {
   document.getElementById('profit-total-savings').textContent = '₹1,270';
   document.getElementById('profit-weekly').textContent = '₹450';
@@ -978,16 +1317,18 @@ function renderProfitOffline() {
   document.getElementById('profit-orders').textContent = '3';
   document.getElementById('waste-total').textContent = '1.5 kg';
   document.getElementById('waste-breakdown').innerHTML = `
-    <div class="flex justify-between items-center"><span class="text-sm">Tomato</span><span class="text-sm fw-700 text-green">0.8kg avoided</span></div>
-    <div class="flex justify-between items-center"><span class="text-sm">Onion</span><span class="text-sm fw-700 text-green">0.7kg avoided</span></div>
+    <div class="flex justify-between items-center"><span class="text-sm">🍅 Tomato</span><span class="text-sm fw-700 text-green">0.8kg avoided</span></div>
+    <div class="flex justify-between items-center"><span class="text-sm">🧅 Onion</span><span class="text-sm fw-700 text-green">0.7kg avoided</span></div>
   `;
   document.getElementById('top-products').innerHTML = ['Rice','Tomato','Onion'].map((p,i) => `
-    <div style="display:flex;align-items:center;gap:0.75rem;">
-      <div style="width:24px;height:24px;border-radius:50%;background:var(--gradient);color:white;font-size:0.65rem;font-weight:800;display:flex;align-items:center;justify-content:center;">${i+1}</div>
-      <div style="flex:1;"><div class="text-sm fw-700">${p}</div><div class="progress-bar" style="height:5px;margin-top:0.2rem;"><div class="progress-fill" style="width:${90-i*25}%;"></div></div></div>
+    <div style="display:flex;align-items:center;gap:0.75rem;padding:0.3rem 0;">
+      <div style="width:24px;height:24px;border-radius:50%;background:var(--primary);color:white;font-size:0.62rem;font-weight:800;display:flex;align-items:center;justify-content:center;">${i+1}</div>
+      <div style="flex:1;"><div class="text-sm fw-700">${p}</div><div class="progress-bar" style="height:4px;margin-top:0.2rem;"><div class="progress-fill green" style="width:${90-i*25}%;"></div></div></div>
       <div class="text-sm fw-700">${50-i*15}kg</div>
     </div>
   `).join('');
+  renderSavingsChart(null);
+  renderWasteChart(null);
 }
 
 function showAlerts() {
@@ -999,7 +1340,7 @@ function showAlerts() {
 }
 
 // ─────────────────────────────────────────────────────────────
-// API HELPER
+// API HELPER with Caching
 // ─────────────────────────────────────────────────────────────
 async function api(method, path, body) {
   const opts = {
@@ -1010,6 +1351,20 @@ async function api(method, path, body) {
   if (body) opts.body = JSON.stringify(body);
   const res = await fetch(API + path, opts);
   return res.json();
+}
+
+async function cachedApi(method, path, cacheKey) {
+  if (method === 'GET' && cacheKey && state.cache[cacheKey]) {
+    const cached = state.cache[cacheKey];
+    if (Date.now() - cached.timestamp < state.cacheExpiry) {
+      return cached.data;
+    }
+  }
+  const result = await api(method, path);
+  if (cacheKey) {
+    state.cache[cacheKey] = { data: result, timestamp: Date.now() };
+  }
+  return result;
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -1088,12 +1443,12 @@ function timeAgo(iso) {
   return Math.floor(hrs / 24) + 'd ago';
 }
 
-// Keyboard shortcut: Enter on login
+// Keyboard shortcut: Enter for login/signup
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter') {
     const lf = document.getElementById('login-form');
     const sf = document.getElementById('signup-form');
     if (lf && lf.style.display !== 'none' && document.getElementById('auth-page').style.display !== 'none') handleLogin();
-    if (sf && sf.style.display !== 'none') handleSignup();
+    if (sf && sf.style.display !== 'none' && document.getElementById('auth-page').style.display === 'none') handleSignup();
   }
 });

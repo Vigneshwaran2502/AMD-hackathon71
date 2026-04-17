@@ -6,25 +6,21 @@
   <title>SmartVendor AI | B2B Retail Intelligence</title>
   <meta name="description" content="SmartVendor AI — AI-powered supply chain optimization for small retailers and street vendors. Demand prediction, smart supplier selection, and group buying."/>
   <link rel="stylesheet" href="styles.css"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet"/>
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
-
-  <!-- Decorative blobs -->
-  <style>
-    .blob-tr { position:fixed; top:0; right:0; width:340px; height:340px; background:rgba(0,91,191,0.05); border-radius:50%; filter:blur(80px); pointer-events:none; z-index:0; }
-    .blob-bl { position:fixed; bottom:0; left:0;  width:260px; height:260px; background:rgba(0,110,44,0.05); border-radius:50%; filter:blur(70px); pointer-events:none; z-index:0; }
-  </style>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 </head>
 <body>
 
-<div class="blob-tr"></div>
-<div class="blob-bl"></div>
+<!-- Decorative blobs -->
+<div class="blob blob-tr"></div>
+<div class="blob blob-bl"></div>
 
 <!-- ═══════════════════════════════════════════════════════════
      AUTH PAGE
 ═══════════════════════════════════════════════════════════ -->
 <div id="auth-page" class="page active">
   <div class="auth-card">
-
     <!-- Logo -->
     <div class="auth-logo">
       <div class="auth-brand-icon">
@@ -32,7 +28,7 @@
       </div>
       <div>
         <div class="auth-title">SmartVendor AI</div>
-        <div style="font-size:0.72rem;color:var(--on-surface-var);font-weight:600;letter-spacing:0.04em;">B2B Retail Intelligence</div>
+        <div style="font-size:0.72rem;color:var(--text-muted);font-weight:600;letter-spacing:0.04em;">B2B Retail Intelligence</div>
       </div>
     </div>
 
@@ -83,7 +79,7 @@
         <svg width="18" height="18" viewBox="0 0 24 24"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>
         Continue with Google
       </button>
-      <p style="text-align:center;margin-top:1rem;font-size:0.72rem;color:var(--outline);">
+      <p style="text-align:center;margin-top:1rem;font-size:0.72rem;color:var(--text-muted);">
         Demo: <strong>ravi@vendor.com</strong> / <strong>demo123</strong>
       </p>
     </div>
@@ -129,50 +125,52 @@
 </div>
 
 <!-- ═══════════════════════════════════════════════════════════
-     APP SHELL (shown after login)
+     APP SHELL
 ═══════════════════════════════════════════════════════════ -->
-<!-- ═══════════════════════════════════════════════════════════
-     APP SHELL (Modern Responsive Sidebar Architecture)
-     ═══════════════════════════════════════════════════════════ -->
 <div id="app-shell">
 
+  <!-- Sidebar Overlay (mobile) -->
+  <div class="sidebar-overlay" id="sidebar-overlay" onclick="toggleSidebar()"></div>
+
   <!-- Sidebar -->
-  <aside class="sidebar glass">
+  <aside class="sidebar glass" id="sidebar">
     <div class="sidebar-brand">
-      <div class="brand-glow"></div>
       <div class="brand-icon">
         <span class="material-symbols-outlined">hub</span>
       </div>
-      <div>
+      <div class="brand-text">
         <div class="brand-name">SmartVendor AI</div>
         <div class="brand-tagline">Retail Intelligence</div>
       </div>
+      <button class="sidebar-collapse-btn" onclick="toggleSidebarCollapse()" title="Collapse sidebar">
+        <span class="material-symbols-outlined">chevron_left</span>
+      </button>
     </div>
 
     <nav class="sidebar-nav">
-      <div class="nav-section">Main Menu</div>
-      <button class="nav-item active" id="nav-dashboard" onclick="navigate('dashboard')">
+      <div class="nav-section"><span>Main Menu</span></div>
+      <button class="nav-item active" id="snav-dashboard" onclick="navigate('dashboard')">
         <span class="material-symbols-outlined">dashboard</span>
-        <span>Overview</span>
+        <span class="nav-label">Overview</span>
       </button>
-      <button class="nav-item" id="nav-products" onclick="navigate('products')">
+      <button class="nav-item" id="snav-products" onclick="navigate('products')">
         <span class="material-symbols-outlined">analytics</span>
-        <span>Demands & Trends</span>
+        <span class="nav-label">Demands & Trends</span>
       </button>
-      <button class="nav-item" id="nav-orders" onclick="navigate('orders')">
+      <button class="nav-item" id="snav-orders" onclick="navigate('orders')">
         <span class="material-symbols-outlined">shopping_cart</span>
-        <span>Smart Ordering</span>
+        <span class="nav-label">Smart Ordering</span>
       </button>
-      <button class="nav-item" id="nav-profit" onclick="navigate('profit')">
+      <button class="nav-item" id="snav-profit" onclick="navigate('profit')">
         <span class="material-symbols-outlined">trending_up</span>
-        <span>Profit Analytics</span>
+        <span class="nav-label">Profit Analytics</span>
       </button>
 
-      <div class="nav-section">System</div>
+      <div class="nav-section"><span>System</span></div>
       <button class="nav-item" onclick="showAlerts()">
         <span class="material-symbols-outlined">notifications</span>
-        <span>System Alerts</span>
-        <div class="notif-badge">3</div>
+        <span class="nav-label">System Alerts</span>
+        <div class="notif-badge" id="alert-count-badge">3</div>
       </button>
     </nav>
 
@@ -190,20 +188,24 @@
     </div>
   </aside>
 
-  <!-- Main Content Wrappper -->
-  <div class="main-wrapper">
+  <!-- Main Content Wrapper -->
+  <div class="main-wrapper" id="main-wrapper">
     <!-- Top Search / Global Bar -->
     <header class="global-header glass">
       <div class="header-left">
         <button class="mobile-toggle" onclick="toggleSidebar()">
-          <span class="material-symbols-outlined">menu_open</span>
+          <span class="material-symbols-outlined">menu</span>
         </button>
         <div class="global-search">
           <span class="material-symbols-outlined">search</span>
-          <input type="text" placeholder="Search orders, products, or suppliers...">
+          <input type="text" placeholder="Search orders, products, or suppliers..." id="global-search-input">
         </div>
       </div>
       <div class="header-right">
+        <button class="header-action-btn" onclick="showAlerts()" title="Alerts">
+          <span class="material-symbols-outlined">notifications</span>
+          <span class="action-badge" id="header-alert-dot"></span>
+        </button>
         <div class="date-chip">
           <span class="material-symbols-outlined">calendar_today</span>
           <span id="current-date">Friday, 17 April</span>
@@ -211,16 +213,17 @@
       </div>
     </header>
 
+    <main class="main-content">
+
     <!-- ── DASHBOARD PAGE ─────────────────────────────────── -->
     <div id="page-dashboard" class="page active">
-      
       <div class="page-body">
         <!-- Welcome Hero -->
         <section class="welcome-hero">
           <div class="hero-content">
             <p class="hero-label" id="dash-greeting">Good morning 👋</p>
             <h1 class="hero-title" id="dash-welcome">Welcome back, Ravi</h1>
-            <p class="hero-desc">Your retail intelligence is ready. You've saved <span class="text-green fw-800">₹1,240</span> this week.</p>
+            <p class="hero-desc">Your retail intelligence is ready. You've saved <span class="text-green fw-800" id="hero-savings">₹1,240</span> this week.</p>
           </div>
           <div class="hero-actions">
             <button class="btn btn-primary" onclick="navigate('orders')">
@@ -236,11 +239,36 @@
 
         <!-- KPI Grid -->
         <div class="stats-grid" id="kpi-grid">
-          <!-- Dynamically populated -->
           <div class="skel-stat skeleton"></div>
           <div class="skel-stat skeleton"></div>
           <div class="skel-stat skeleton"></div>
           <div class="skel-stat skeleton"></div>
+        </div>
+
+        <!-- Charts Row -->
+        <div class="charts-row">
+          <div class="chart-card">
+            <div class="chart-header">
+              <h2 class="section-title">
+                <span class="material-symbols-outlined">show_chart</span>
+                Demand Trends (7 Days)
+              </h2>
+            </div>
+            <div class="chart-body">
+              <canvas id="chart-demand"></canvas>
+            </div>
+          </div>
+          <div class="chart-card">
+            <div class="chart-header">
+              <h2 class="section-title">
+                <span class="material-symbols-outlined">bar_chart</span>
+                Supplier Price Comparison
+              </h2>
+            </div>
+            <div class="chart-body">
+              <canvas id="chart-suppliers"></canvas>
+            </div>
+          </div>
         </div>
 
         <!-- Main Insights Row -->
@@ -252,7 +280,10 @@
                 <span class="material-symbols-outlined">bolt</span>
                 Smart Alerts
               </h2>
-              <span class="badge badge-live">Live</span>
+              <span class="badge badge-live">
+                <span class="live-dot"></span>
+                Live
+              </span>
             </div>
             <div class="alerts-stack" id="alerts-container">
               <!-- Dynamically populated -->
@@ -305,12 +336,25 @@
           </div>
         </header>
 
+        <!-- Price Trends Chart -->
+        <div class="chart-card" style="margin-bottom: 2rem;">
+          <div class="chart-header">
+            <h2 class="section-title">
+              <span class="material-symbols-outlined">timeline</span>
+              Price Trends Analysis
+            </h2>
+          </div>
+          <div class="chart-body">
+            <canvas id="chart-price-trends"></canvas>
+          </div>
+        </div>
+
         <!-- Product Grid -->
         <div class="product-grid" id="products-list">
           <!-- Dynamically populated -->
         </div>
 
-        <!-- Product Detail Sheet (Modern Overlay or Inline) -->
+        <!-- Product Detail Sheet -->
         <div id="product-detail" style="display:none; margin-top: 2.5rem;">
           <div class="detail-card glass" id="product-detail-content">
             <!-- Dynamically populated -->
@@ -319,7 +363,7 @@
       </div>
     </div>
 
-    <!-- ── ORDERS PAGE ────────────────────────────────────── steering to grid -->
+    <!-- ── ORDERS PAGE ────────────────────────────────────── -->
     <div id="page-orders" class="page">
       <div class="page-body">
         <header class="section-header">
@@ -347,9 +391,9 @@
 
         <!-- ─ Tab Content: Manual Order ─ -->
         <div id="tab-manual" class="tab-pane active">
-          <div class="insights-row" style="grid-template-columns: 1fr 1fr;">
+          <div class="order-layout">
             <!-- Order Form -->
-            <div class="kpi-card glass" style="padding: 2rem;">
+            <div class="kpi-card" style="padding: 2rem;">
               <h2 class="section-title" style="margin-bottom: 1.5rem;">New Request</h2>
               <div class="stack" style="gap: 1.5rem;">
                 <div class="form-group">
@@ -363,7 +407,7 @@
                   <input class="form-input" id="order-qty" type="number" min="1" value="10" oninput="loadBestSupplier()"/>
                 </div>
 
-                <!-- Best Supplier Recommendation (Real-time) -->
+                <!-- Best Supplier Recommendation -->
                 <div id="supplier-result" style="display:none; animation: fadeIn 0.3s ease;">
                   <div class="section-header" style="margin-top: 1rem;">
                     <h3 class="text-xs fw-800 text-muted uppercase">Recommended Sourcing</h3>
@@ -402,7 +446,7 @@
             <h3>SmartVoice Assistant</h3>
             <p class="text-muted">Place your order naturally. Try saying:</p>
             <div class="voice-hint">"Order 50kg Tomatoes and 100L Cooking Oil"</div>
-            
+
             <button class="voice-control-btn" id="voice-btn" onclick="toggleVoice()">
               <span class="material-symbols-outlined" id="voice-icon" style="font-size: 3rem;">mic</span>
             </button>
@@ -441,14 +485,14 @@
     </div>
 
     <!-- ── PROFIT PAGE ────────────────────────────────────── -->
-    <div id="page-profit" class="page" style="display:none;">
-      <div class="page-header">
-        <h1 class="page-title">Profit Dashboard</h1>
-        <p class="page-sub">Your savings and waste reduction</p>
-      </div>
+    <div id="page-profit" class="page">
+      <div class="page-body">
+        <div class="page-header-bar">
+          <h1 class="hero-title">Profit Dashboard</h1>
+          <p class="section-desc">Your savings and waste reduction analytics</p>
+        </div>
 
-      <div style="padding:1rem;" class="stack">
-        <!-- Big savings -->
+        <!-- Big savings banner -->
         <div class="savings-banner">
           <p style="font-size:0.72rem;font-weight:700;opacity:0.8;text-transform:uppercase;letter-spacing:0.08em;">Total Savings All Time</p>
           <div class="savings-amount" id="profit-total-savings">₹0</div>
@@ -468,64 +512,81 @@
           </div>
         </div>
 
-        <!-- Waste Reduction -->
-        <div class="card">
-          <p class="section-title">♻️ Waste Reduction</p>
-          <div class="flex justify-between items-center" style="margin-bottom:0.75rem;">
-            <div>
-              <div style="font-size:1.4rem;font-weight:800;color:var(--secondary);" id="waste-total">0 kg</div>
-              <div class="text-muted text-xs">Food waste avoided this month</div>
+        <!-- Profit Charts -->
+        <div class="charts-row" style="margin-top:2rem;">
+          <div class="chart-card">
+            <div class="chart-header">
+              <h2 class="section-title">
+                <span class="material-symbols-outlined">bar_chart</span>
+                Monthly Savings
+              </h2>
             </div>
-            <div style="width:48px;height:48px;background:rgba(0,110,44,0.1);border-radius:50%;display:flex;align-items:center;justify-content:center;">
-              <span class="material-symbols-outlined text-green">eco</span>
+            <div class="chart-body">
+              <canvas id="chart-savings"></canvas>
             </div>
           </div>
-          <div id="waste-breakdown" class="stack-sm"></div>
-        </div>
-
-        <!-- Savings Bar Chart -->
-        <div class="card">
-          <p class="section-title">📊 Monthly Savings</p>
-          <div class="bar-chart" id="savings-chart">
-            <div class="bar-wrap"><div class="bar green" style="height:60%;"></div><div class="bar-label">Jan</div></div>
-            <div class="bar-wrap"><div class="bar green" style="height:80%;"></div><div class="bar-label">Feb</div></div>
-            <div class="bar-wrap"><div class="bar green" style="height:50%;"></div><div class="bar-label">Mar</div></div>
-            <div class="bar-wrap"><div class="bar green" style="height:90%;"></div><div class="bar-label">Apr</div></div>
+          <div class="chart-card">
+            <div class="chart-header">
+              <h2 class="section-title">
+                <span class="material-symbols-outlined">eco</span>
+                Waste Reduction
+              </h2>
+            </div>
+            <div class="chart-body">
+              <canvas id="chart-waste"></canvas>
+            </div>
           </div>
         </div>
 
-        <!-- Top Products -->
-        <div class="card">
-          <p class="section-title">🛒 Most Ordered Products</p>
-          <div id="top-products" class="stack-sm"></div>
-        </div>
+        <div class="profit-details-grid">
+          <!-- Waste Reduction -->
+          <div class="kpi-card">
+            <p class="section-title">♻️ Waste Reduction</p>
+            <div class="flex justify-between items-center" style="margin-bottom:0.75rem;">
+              <div>
+                <div style="font-size:1.4rem;font-weight:800;color:var(--secondary);" id="waste-total">0 kg</div>
+                <div class="text-muted text-xs">Food waste avoided this month</div>
+              </div>
+              <div class="eco-icon-circle">
+                <span class="material-symbols-outlined text-green">eco</span>
+              </div>
+            </div>
+            <div id="waste-breakdown" class="stack-sm"></div>
+          </div>
 
-        <!-- Recent Savings Breakdown -->
-        <div class="card">
-          <p class="section-title">💰 Recent Order Savings</p>
-          <div id="savings-breakdown" class="stack-sm"></div>
-        </div>
+          <!-- Top Products -->
+          <div class="kpi-card">
+            <p class="section-title">🛒 Most Ordered Products</p>
+            <div id="top-products" class="stack-sm"></div>
+          </div>
 
+          <!-- Recent Savings Breakdown -->
+          <div class="kpi-card" style="grid-column: 1 / -1;">
+            <p class="section-title">💰 Recent Order Savings</p>
+            <div id="savings-breakdown" class="stack-sm"></div>
+          </div>
+        </div>
       </div>
     </div>
 
-  </main><!-- end main-content -->
+    </main><!-- end main-content -->
+  </div><!-- end main-wrapper -->
 
-  <!-- Bottom Nav -->
+  <!-- Bottom Nav (mobile) -->
   <nav class="bottomnav">
-    <button class="nav-item active" id="nav-dashboard" onclick="navigate('dashboard')">
+    <button class="bnav-item active" id="bnav-dashboard" onclick="navigate('dashboard')">
       <span class="material-symbols-outlined">dashboard</span>
       Home
     </button>
-    <button class="nav-item" id="nav-products" onclick="navigate('products')">
+    <button class="bnav-item" id="bnav-products" onclick="navigate('products')">
       <span class="material-symbols-outlined">inventory_2</span>
       Products
     </button>
-    <button class="nav-item" id="nav-orders" onclick="navigate('orders')">
+    <button class="bnav-item" id="bnav-orders" onclick="navigate('orders')">
       <span class="material-symbols-outlined">shopping_cart</span>
       Orders
     </button>
-    <button class="nav-item" id="nav-profit" onclick="navigate('profit')">
+    <button class="bnav-item" id="bnav-profit" onclick="navigate('profit')">
       <span class="material-symbols-outlined">trending_up</span>
       Profit
     </button>
