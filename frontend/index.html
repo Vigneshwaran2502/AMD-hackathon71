@@ -292,130 +292,152 @@
     </div>
 
     <!-- ── PRODUCTS PAGE ──────────────────────────────────── -->
-    <div id="page-products" class="page" style="display:none;">
-      <div class="page-header">
-        <h1 class="page-title">Product Analysis</h1>
-        <p class="page-sub">AI demand insights for all products</p>
-      </div>
+    <div id="page-products" class="page">
+      <div class="page-body">
+        <header class="section-header" style="margin-bottom: 2rem;">
+          <div>
+            <h1 class="hero-title">Trends & Demands</h1>
+            <p class="section-desc">AI-powered insights for all your inventory</p>
+          </div>
+          <div class="global-search" style="width: 320px;">
+            <span class="material-symbols-outlined">search</span>
+            <input id="product-search" type="text" placeholder="Filter products..." oninput="filterProducts(this.value)">
+          </div>
+        </header>
 
-      <!-- Search -->
-      <div style="padding:0.75rem 1rem;">
-        <div class="input-wrap">
-          <span class="material-symbols-outlined">search</span>
-          <input class="form-input" id="product-search" type="search" placeholder="Search products..." oninput="filterProducts(this.value)" style="padding-left:2.75rem;"/>
+        <!-- Product Grid -->
+        <div class="product-grid" id="products-list">
+          <!-- Dynamically populated -->
         </div>
-      </div>
 
-      <!-- Products list -->
-      <div style="padding:0 1rem 1rem;">
-        <div class="stack" id="products-list">
-          <div class="skeleton skel-card"></div>
-          <div class="skeleton skel-card"></div>
-          <div class="skeleton skel-card"></div>
-          <div class="skeleton skel-card"></div>
-        </div>
-      </div>
-
-      <!-- Product Detail Sheet -->
-      <div id="product-detail" style="display:none;padding:0 1rem 1rem;">
-        <div class="card" style="margin-top:1rem;">
-          <div id="product-detail-content"></div>
+        <!-- Product Detail Sheet (Modern Overlay or Inline) -->
+        <div id="product-detail" style="display:none; margin-top: 2.5rem;">
+          <div class="detail-card glass" id="product-detail-content">
+            <!-- Dynamically populated -->
+          </div>
         </div>
       </div>
     </div>
 
-    <!-- ── ORDERS PAGE ────────────────────────────────────── -->
-    <div id="page-orders" class="page" style="display:none;">
-      <div class="page-header">
-        <h1 class="page-title">Orders</h1>
-        <p class="page-sub">Place orders or join group buys</p>
-      </div>
-
-      <!-- Order Tabs -->
-      <div style="padding:0.75rem 1rem;">
-        <div class="tabs" id="order-tabs">
-          <button class="tab active" onclick="switchOrderTab('manual')">Manual Order</button>
-          <button class="tab" onclick="switchOrderTab('voice')">Voice Order</button>
-          <button class="tab" onclick="switchOrderTab('group')">Group Buy</button>
-        </div>
-      </div>
-
-      <!-- Manual Order -->
-      <div id="tab-manual" style="padding:0 1rem;">
-        <div class="card stack" style="gap:1rem;">
-          <div class="form-group">
-            <label class="form-label">Product</label>
-            <select class="form-select" id="order-product" onchange="loadBestSupplier()">
-              <option value="">Select a product...</option>
-            </select>
+    <!-- ── ORDERS PAGE ────────────────────────────────────── steering to grid -->
+    <div id="page-orders" class="page">
+      <div class="page-body">
+        <header class="section-header">
+          <div>
+            <h1 class="hero-title">Order Center</h1>
+            <p class="section-desc">Join group buys or place custom wholesale orders</p>
           </div>
-          <div class="form-group">
-            <label class="form-label">Quantity (kg/L)</label>
-            <input class="form-input" id="order-qty" type="number" min="1" value="10" oninput="loadBestSupplier()"/>
-          </div>
+        </header>
 
-          <!-- Best Supplier Result -->
-          <div id="supplier-result" style="display:none;">
-            <p class="section-title">🏆 Recommended Supplier</p>
-            <div id="supplier-cards" class="stack"></div>
-          </div>
-
-          <button class="btn btn-primary btn-full" id="place-order-btn" onclick="placeOrder()">
-            <span class="material-symbols-outlined">shopping_cart</span> Place Order
+        <!-- Order Tabs Navigation -->
+        <div class="tabs-container glass">
+          <button class="tab-btn active" id="tab-btn-manual" onclick="switchOrderTab('manual')">
+            <span class="material-symbols-outlined">edit_note</span>
+            Direct Order
+          </button>
+          <button class="tab-btn" id="tab-btn-voice" onclick="switchOrderTab('voice')">
+            <span class="material-symbols-outlined">mic</span>
+            Voice Assistant
+          </button>
+          <button class="tab-btn" id="tab-btn-group" onclick="switchOrderTab('group')">
+            <span class="material-symbols-outlined">group_add</span>
+            Group Buys
           </button>
         </div>
 
-        <!-- Order History -->
-        <div style="margin-top:1.25rem;">
-          <p class="section-title">📋 Recent Orders</p>
-          <div class="stack" id="order-history"></div>
+        <!-- ─ Tab Content: Manual Order ─ -->
+        <div id="tab-manual" class="tab-pane active">
+          <div class="insights-row" style="grid-template-columns: 1fr 1fr;">
+            <!-- Order Form -->
+            <div class="kpi-card glass" style="padding: 2rem;">
+              <h2 class="section-title" style="margin-bottom: 1.5rem;">New Request</h2>
+              <div class="stack" style="gap: 1.5rem;">
+                <div class="form-group">
+                  <label class="form-label">Search Product</label>
+                  <select class="form-select" id="order-product" onchange="loadBestSupplier()">
+                    <option value="">Select a product...</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Order Quantity (Wholesale)</label>
+                  <input class="form-input" id="order-qty" type="number" min="1" value="10" oninput="loadBestSupplier()"/>
+                </div>
+
+                <!-- Best Supplier Recommendation (Real-time) -->
+                <div id="supplier-result" style="display:none; animation: fadeIn 0.3s ease;">
+                  <div class="section-header" style="margin-top: 1rem;">
+                    <h3 class="text-xs fw-800 text-muted uppercase">Recommended Sourcing</h3>
+                  </div>
+                  <div id="supplier-cards" class="stack" style="gap: 0.75rem;"></div>
+                </div>
+
+                <button class="btn btn-primary btn-full" id="place-order-btn" onclick="placeOrder()">
+                  <span class="material-symbols-outlined">shopping_cart_checkout</span>
+                  Place Wholesale Order
+                </button>
+              </div>
+            </div>
+
+            <!-- Recent Summary / History -->
+            <div class="insight-col">
+              <div class="section-header">
+                <h2 class="section-title">Order Log</h2>
+                <button class="text-btn">Export History</button>
+              </div>
+              <div class="stack" id="order-history" style="gap: 0.75rem;">
+                <!-- Dynamically populated -->
+              </div>
+            </div>
+          </div>
         </div>
-      </div>
 
-      <!-- Voice Order -->
-      <div id="tab-voice" style="display:none;padding:0 1rem;">
-        <div class="card" style="text-align:center;">
-          <p style="font-size:0.9rem;font-weight:600;margin-bottom:0.5rem;">Say your order:</p>
-          <p class="text-muted text-sm" style="margin-bottom:1.5rem;">"Order 10 kg rice and 5 L oil"</p>
-
-          <div style="display:flex;justify-content:center;margin-bottom:1.5rem;">
-            <button class="voice-btn" id="voice-btn" onclick="toggleVoice()">
-              <span class="material-symbols-outlined" id="voice-icon">mic</span>
+        <!-- ─ Tab Content: Voice Order ─ -->
+        <div id="tab-voice" class="tab-pane">
+          <div class="voice-hero glass">
+            <div class="voice-ai-viz" id="voice-viz">
+              <div class="wave"></div>
+              <div class="wave"></div>
+              <div class="wave"></div>
+            </div>
+            <h3>SmartVoice Assistant</h3>
+            <p class="text-muted">Place your order naturally. Try saying:</p>
+            <div class="voice-hint">"Order 50kg Tomatoes and 100L Cooking Oil"</div>
+            
+            <button class="voice-control-btn" id="voice-btn" onclick="toggleVoice()">
+              <span class="material-symbols-outlined" id="voice-icon" style="font-size: 3rem;">mic</span>
             </button>
+            <p id="voice-status" class="status-msg">Click to start AI transcription</p>
+
+            <div class="voice-fallback">
+              <span class="divider"><span>AI PARSER OVERRIDE</span></span>
+              <div class="global-search" style="width: 100%; margin-top: 1rem;">
+                <input id="voice-text-input" type="text" placeholder='e.g. "Send 20kg Onions tomorrow morning"'>
+                <button class="btn btn-primary" onclick="submitVoiceText()">
+                  <span class="material-symbols-outlined">auto_fix_high</span>
+                </button>
+              </div>
+            </div>
           </div>
 
-          <p id="voice-status" class="text-muted text-sm" style="margin-bottom:1rem;">Tap the mic to start</p>
-
-          <!-- Manual text fallback -->
-          <div class="divider"><span>Or Type</span></div>
-          <div class="flex gap-sm" style="margin-top:0.75rem;">
-            <input class="form-input" id="voice-text-input" type="text" placeholder='e.g. "Order 10 kg rice"' style="flex:1;"/>
-            <button class="btn btn-primary" onclick="submitVoiceText()">
-              <span class="material-symbols-outlined">send</span>
-            </button>
+          <div id="voice-result" style="display:none; margin-top: 2rem; max-width: 600px; margin-inline: auto;">
+            <div class="kpi-card glass">
+              <h2 class="section-title">AI Interpretation</h2>
+              <div id="voice-parsed-items" class="stack" style="margin: 1.5rem 0;"></div>
+              <button class="btn btn-primary btn-full" onclick="confirmVoiceOrder()" id="voice-confirm-btn">
+                Confirm AI Intent
+              </button>
+            </div>
           </div>
         </div>
 
-        <!-- Parsed Result -->
-        <div id="voice-result" style="display:none;margin-top:1rem;">
-          <div class="card">
-            <p class="section-title">Parsed Order</p>
-            <div id="voice-parsed-items" class="stack-sm"></div>
-            <button class="btn btn-success btn-full" style="margin-top:1rem;" onclick="confirmVoiceOrder()" id="voice-confirm-btn">
-              <span class="material-symbols-outlined">check_circle</span> Confirm & Place Order
-            </button>
+        <!-- ─ Tab Content: Group Buy ─ -->
+        <div id="tab-group" class="tab-pane">
+          <div class="group-grid" id="group-buy-list" style="grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));">
+            <!-- Dynamically populated -->
           </div>
         </div>
-      </div>
 
-      <!-- Group Buy -->
-      <div id="tab-group" style="display:none;padding:0 1rem;">
-        <div class="stack" id="group-buy-list">
-          <div class="skeleton skel-card" style="height:140px;"></div>
-          <div class="skeleton skel-card" style="height:140px;"></div>
-        </div>
       </div>
-
     </div>
 
     <!-- ── PROFIT PAGE ────────────────────────────────────── -->

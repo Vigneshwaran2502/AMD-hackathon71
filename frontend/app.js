@@ -3,7 +3,7 @@
 // Vanilla JS SPA with full API integration
 // =============================================================
 
-const API = 'http://localhost:3001/api';
+const API = '/api';
 
 // ── App State ─────────────────────────────────────────────────
 const state = {
@@ -192,38 +192,37 @@ async function loadDashboard() {
       api('GET', '/group-buy')
     ]);
 
-    // Savings banner
+    // Savings summary in Hero
     if (analyticsRes.success) {
       const s = analyticsRes.summary;
-      document.getElementById('dash-savings').textContent     = '₹' + s.total_savings.toLocaleString('en-IN');
-      document.getElementById('dash-savings-sub').textContent =
-        `${s.total_orders} orders · ₹${s.weekly_savings} saved this week · ${s.waste_avoided_kg}kg waste avoided`;
+      const heroSum = document.querySelector('.hero-desc span');
+      if (heroSum) heroSum.textContent = '₹' + s.weekly_savings.toLocaleString('en-IN');
 
-      // KPI grid
+      // KPI grid - NEW PREMIUM CARDS
       document.getElementById('kpi-grid').innerHTML = `
         <div class="kpi-card">
-          <div class="kpi-icon green"><span class="material-symbols-outlined" style="font-size:1.1rem;">savings</span></div>
+          <div class="kpi-icon blue"><span class="material-symbols-outlined">savings</span></div>
           <div class="kpi-label">Total Savings</div>
-          <div class="kpi-value green">₹${s.total_savings.toLocaleString('en-IN')}</div>
-          <div class="kpi-sub">All time</div>
+          <div class="kpi-value text-blue">₹${s.total_savings.toLocaleString('en-IN')}</div>
+          <div class="kpi-sub">All time earnings preserved</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-icon blue"><span class="material-symbols-outlined" style="font-size:1.1rem;">shopping_bag</span></div>
-          <div class="kpi-label">Total Orders</div>
-          <div class="kpi-value blue">${s.total_orders}</div>
+          <div class="kpi-icon green"><span class="material-symbols-outlined">shopping_basket</span></div>
+          <div class="kpi-label">Active Orders</div>
+          <div class="kpi-value text-green">${s.total_orders}</div>
           <div class="kpi-sub">Avg ₹${s.avg_savings_per_order} saved/order</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-icon orange"><span class="material-symbols-outlined" style="font-size:1.1rem;">groups</span></div>
-          <div class="kpi-label">Group Buys</div>
-          <div class="kpi-value" style="color:#e65100;">₹${s.group_buy_savings}</div>
-          <div class="kpi-sub">Bulk savings</div>
+          <div class="kpi-icon orange"><span class="material-symbols-outlined">groups</span></div>
+          <div class="kpi-label">Group Savings</div>
+          <div class="kpi-value" style="color:var(--warning);">₹${s.group_buy_savings.toLocaleString('en-IN')}</div>
+          <div class="kpi-sub">Community bulk power</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-icon green"><span class="material-symbols-outlined" style="font-size:1.1rem;">eco</span></div>
+          <div class="kpi-icon green"><span class="material-symbols-outlined">eco</span></div>
           <div class="kpi-label">Waste Avoided</div>
-          <div class="kpi-value green">${s.waste_avoided_kg}kg</div>
-          <div class="kpi-sub">This month</div>
+          <div class="kpi-value text-green">${s.waste_avoided_kg}kg</div>
+          <div class="kpi-sub">Eco impact this month</div>
         </div>
       `;
     }
@@ -233,16 +232,16 @@ async function loadDashboard() {
       renderAlerts(alertsRes.alerts);
     }
 
-    // Group buy teaser (top 2)
+    // Group buy teaser (Featured cards)
     if (groupRes.success) {
       state.allGroupBuys = groupRes.opportunities;
-      const top2 = groupRes.opportunities.slice(0, 2);
-      document.getElementById('group-teaser').innerHTML = top2.length
-        ? top2.map(g => groupBuyMiniCard(g)).join('')
+      const top3 = groupRes.opportunities.slice(0, 3);
+      document.getElementById('group-teaser').innerHTML = top3.length
+        ? top3.map(g => groupBuyMiniCard(g)).join('')
         : '<p class="text-muted text-sm">No active group buys right now.</p>';
     }
 
-    // Demand teaser (top 5)
+    // Demand trends
     if (demandRes.success) {
       const topDemand = demandRes.predictions
         .sort((a, b) => b.prediction.confidence - a.prediction.confidence)
@@ -252,7 +251,7 @@ async function loadDashboard() {
           <span class="product-emoji">${p.emoji}</span>
           <div class="product-info">
             <div class="product-name">${p.name}</div>
-            <div class="product-price text-sm text-muted" style="margin-top:0.15rem;">${p.prediction.message}</div>
+            <div class="text-xs text-muted">${p.prediction.message}</div>
           </div>
           <span class="demand-badge ${p.prediction.level}">${p.prediction.level}</span>
         </div>
@@ -318,7 +317,7 @@ function renderAlerts(alerts) {
   container.innerHTML = alerts.slice(0, 4).map(a => `
     <div class="alert-chip ${a.color}">
       <span class="material-symbols-outlined alert-icon">${a.icon}</span>
-      <div>
+      <div style="flex:1;">
         <div class="alert-text">${a.message}</div>
         <div class="alert-time">${timeAgo(a.timestamp)}</div>
       </div>
@@ -372,18 +371,25 @@ async function loadProducts() {
 }
 
 function renderProductList(products) {
-  const list = document.getElementById('products-list');
-  if (!list) return;
-  list.innerHTML = products.map(p => `
-    <div class="product-row" id="prod-row-${p.name}" onclick="showProductDetail('${p.name}')">
-      <span class="product-emoji">${p.emoji || '📦'}</span>
-      <div class="product-info">
-        <div class="product-name">${p.name}</div>
-        <div class="product-price">Market: ₹${p.market_price}/unit · ${p.category || ''}</div>
-      </div>
-      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:0.3rem;">
+  const container = document.getElementById('products-list');
+  if (!container) return;
+  if (!products || products.length === 0) {
+    container.innerHTML = '<p class="text-muted">No products found matching your search.</p>';
+    return;
+  }
+
+  container.innerHTML = products.map(p => `
+    <div class="product-card" onclick="showProductDetail('${p.name}')" id="card-${p.name.replace(/\s+/g, '-')}">
+      <div class="card-image-box">${p.emoji || '📦'}</div>
+      <div class="card-meta">
+        <div>
+          <div class="card-title">${p.name}</div>
+          <div class="card-subtitle">${p.category || 'General'}</div>
+        </div>
         <span class="demand-badge ${p.prediction.level}">${p.prediction.level}</span>
-        <span class="text-xs text-muted">${p.prediction.confidence}% confidence</span>
+      </div>
+      <div class="text-xs text-muted" style="margin-top:auto;">
+        ${p.prediction.message}
       </div>
     </div>
   `).join('');
@@ -399,56 +405,70 @@ function filterProducts(query) {
 }
 
 async function showProductDetail(productName) {
-  // Highlight selected row
-  document.querySelectorAll('.product-row').forEach(r => r.classList.remove('selected'));
-  const row = document.getElementById('prod-row-' + productName);
-  if (row) row.classList.add('selected');
+  // Highlight selected card
+  document.querySelectorAll('.product-card').forEach(c => c.classList.remove('selected'));
+  const cardId = 'card-' + productName.replace(/\s+/g, '-');
+  document.getElementById(cardId)?.classList.add('selected');
 
-  const detail = document.getElementById('product-detail');
+  const detailBox = document.getElementById('product-detail');
   const content = document.getElementById('product-detail-content');
-  detail.style.display = 'block';
-  content.innerHTML = '<div class="skeleton skel-card" style="height:180px;"></div>';
+  detailBox.style.display = 'block';
+  content.innerHTML = '<div class="skel-stat skeleton" style="height:200px; width:100%;"></div>';
 
   try {
-    const [demandRes, supplierRes] = await Promise.all([
+    const [demandRes, product] = await Promise.all([
       api('POST', '/predict-demand', { product: productName }),
-      api('POST', '/get-best-supplier', { product: productName, quantity: 20 })
+      Promise.resolve(state.products.find(p => p.name === productName))
     ]);
 
     const d = demandRes.prediction;
-    const s = supplierRes.best_supplier;
-
-    const demandColor = { High: '#ba1a1a', Medium: '#e65100', Low: '#006e2c' };
-    const barWidth    = { High: '90%', Medium: '55%', Low: '25%' };
+    const p = product;
 
     content.innerHTML = `
-      <div style="margin-bottom:1rem;">
-        <div class="flex justify-between items-center">
-          <h2 style="font-size:1.2rem;font-weight:800;">${productName} Analysis</h2>
-          <span class="demand-badge ${d.level}">${d.level} Demand</span>
+      <div class="detail-img">${p.emoji || '📦'}</div>
+      <div class="detail-info">
+        <div class="flex justify-between items-center" style="margin-bottom:0.5rem;">
+          <span class="badge ${d.level} badge-live">${d.level} Demand</span>
+          <span class="text-muted text-xs">AI Forecast</span>
         </div>
-        <p class="text-muted text-sm" style="margin-top:0.5rem;">${d.message}</p>
-      </div>
+        <h2>${productName} Analysis</h2>
+        <p class="text-muted" style="margin-bottom:2rem; font-size:1.1rem;">
+          Our AI predicts a <strong>${d.level}</strong> demand for this product. 
+          ${d.message}
+        </p>
 
-      <!-- Demand Meter -->
-      <div style="margin-bottom:1rem;">
-        <div class="flex justify-between" style="margin-bottom:0.35rem;">
-          <span class="text-xs text-muted fw-700">Demand Level</span>
-          <span class="text-xs fw-700" style="color:${demandColor[d.level]};">${d.level} · ${d.confidence}% confidence</span>
+        <div class="stats-grid" style="grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); margin-bottom: 2rem;">
+          <div class="kpi-card" style="padding: 1rem;">
+            <div class="kpi-label">Confidence</div>
+            <div class="kpi-value">${d.confidence}%</div>
+          </div>
+          <div class="kpi-card" style="padding: 1rem;">
+            <div class="kpi-label">Market Price</div>
+            <div class="kpi-value">₹${p.market_price || '–'}</div>
+          </div>
+          <div class="kpi-card" style="padding: 1rem;">
+            <div class="kpi-label">Recommended</div>
+            <div class="kpi-value">${d.recommended_order || 20}kg</div>
+          </div>
         </div>
-        <div class="progress-bar" style="height:10px;">
-          <div class="progress-fill" style="width:${barWidth[d.level]};background:${demandColor[d.level]};transition:width 0.8s ease;"></div>
+
+        <div class="hero-actions">
+          <button class="btn btn-primary" onclick="navigate('orders', {product: '${productName}'})">
+            <span class="material-symbols-outlined">add_shopping_cart</span>
+            Restock Now
+          </button>
+          <button class="btn btn-glass" onclick="document.getElementById('product-detail').style.display='none'">
+            Close
+          </button>
         </div>
       </div>
+    `;
+  } catch (e) {
+    console.error('Detail load error:', e);
+  }
 
-      <!-- Stats Row -->
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:0.5rem;margin-bottom:1rem;">
-        <div style="text-align:center;background:var(--surface-low);padding:0.6rem;border-radius:var(--radius-md);">
-          <div style="font-size:1rem;font-weight:800;color:var(--primary);">${d.recentAvg || '–'}</div>
-          <div class="text-xs text-muted">Avg/Day</div>
-        </div>
-        <div style="text-align:center;background:var(--surface-low);padding:0.6rem;border-radius:var(--radius-md);">
-          <div style="font-size:1rem;font-weight:800;color:var(--secondary);">${d.recommended_order || 20}</div>
+  detailBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
           <div class="text-xs text-muted">Rec. Order (kg)</div>
         </div>
         <div style="text-align:center;background:var(--surface-low);padding:0.6rem;border-radius:var(--radius-md);">
