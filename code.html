@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>SmartVendor AI | Authentication</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .signature-gradient {
+            background: linear-gradient(135deg, #005bbf 0%, #1a73e8 100%);
+        }
+        .ghost-border {
+            border: 1px solid rgba(193, 198, 214, 0.15);
+        }
+        .intelligence-pulse {
+            height: 2px;
+            background: linear-gradient(90deg, transparent, #006e2c, transparent);
+            background-size: 200% 100%;
+        }
+    </style>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "on-surface": "#191c1d",
+                        "tertiary": "#795900",
+                        "outline": "#727785",
+                        "on-tertiary-fixed": "#261a00",
+                        "on-secondary-fixed-variant": "#005320",
+                        "error": "#ba1a1a",
+                        "surface-tint": "#005bc0",
+                        "surface-dim": "#d9dadb",
+                        "on-tertiary": "#ffffff",
+                        "primary": "#005bbf",
+                        "error-container": "#ffdad6",
+                        "secondary-fixed-dim": "#6ddd81",
+                        "tertiary-fixed": "#ffdea0",
+                        "surface-container-highest": "#e1e3e4",
+                        "on-error": "#ffffff",
+                        "on-primary": "#ffffff",
+                        "inverse-surface": "#2e3132",
+                        "on-background": "#191c1d",
+                        "secondary-fixed": "#89fa9b",
+                        "surface-container-lowest": "#ffffff",
+                        "primary-fixed": "#d8e2ff",
+                        "tertiary-container": "#987000",
+                        "on-tertiary-container": "#ffffff",
+                        "secondary": "#006e2c",
+                        "surface": "#f8f9fa",
+                        "on-error-container": "#93000a",
+                        "surface-container-high": "#e7e8e9",
+                        "on-primary-fixed-variant": "#004493",
+                        "tertiary-fixed-dim": "#fbbc06",
+                        "secondary-container": "#86f898",
+                        "primary-fixed-dim": "#adc7ff",
+                        "surface-container-low": "#f3f4f5",
+                        "on-primary-fixed": "#001a41",
+                        "primary-container": "#1a73e8",
+                        "on-secondary-fixed": "#002108",
+                        "on-tertiary-fixed-variant": "#5c4300",
+                        "on-surface-variant": "#414754",
+                        "inverse-on-surface": "#f0f1f2",
+                        "surface-variant": "#e1e3e4",
+                        "surface-bright": "#f8f9fa",
+                        "outline-variant": "#c1c6d6",
+                        "on-secondary-container": "#00722f",
+                        "on-primary-container": "#ffffff",
+                        "inverse-primary": "#adc7ff",
+                        "on-secondary": "#ffffff",
+                        "surface-container": "#edeeef",
+                        "background": "#f8f9fa"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.125rem",
+                        "lg": "0.25rem",
+                        "xl": "0.5rem",
+                        "full": "0.75rem"
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-surface min-h-screen flex flex-col items-center justify-center p-4">
+<!-- Top Branding Anchor -->
+<header class="fixed top-0 left-0 w-full px-8 py-6 flex justify-between items-center z-10">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 signature-gradient rounded-xl flex items-center justify-center text-white shadow-lg shadow-primary/20">
+<span class="material-symbols-outlined" data-icon="hub">hub</span>
+</div>
+<h1 class="text-xl font-bold tracking-tighter text-on-surface">SmartVendor AI</h1>
+</div>
+<div class="hidden md:flex gap-6 items-center">
+<span class="text-sm font-medium text-on-surface-variant">Precision Curator</span>
+<div class="w-8 h-8 rounded-full bg-surface-container-high"></div>
+</div>
+</header>
+<!-- Main Auth Canvas -->
+<main class="w-full max-w-5xl flex flex-col md:grid md:grid-cols-2 gap-12 items-center">
+<!-- Left Section: Editorial Value Prop -->
+<section class="hidden md:flex flex-col gap-8 pr-12">
+<div class="space-y-4">
+<span class="text-secondary font-semibold text-sm tracking-widest uppercase">The Precision Curator</span>
+<h2 class="text-5xl font-black text-on-surface leading-[1.1] tracking-tight">
+                    Optimize your supply chain with <span class="text-primary">Intelligence.</span>
+</h2>
+<p class="text-on-surface-variant text-lg leading-relaxed max-w-md">
+                    Join the ecosystem where data becomes insight. Precision tools for modern vendors and global suppliers.
+                </p>
+</div>
+<!-- Intelligence Pulse Signature -->
+<div class="w-full h-px bg-outline-variant/30 relative">
+<div class="absolute top-0 left-0 w-1/3 h-px bg-secondary shadow-[0_0_8px_rgba(0,110,44,0.5)]"></div>
+</div>
+<div class="grid grid-cols-2 gap-6">
+<div class="p-6 bg-surface-container-low rounded-xl space-y-2">
+<span class="text-2xl font-bold text-on-surface">99.8%</span>
+<p class="text-xs text-on-surface-variant font-medium uppercase tracking-wider">Accuracy Rate</p>
+</div>
+<div class="p-6 bg-surface-container-low rounded-xl space-y-2">
+<span class="text-2xl font-bold text-on-surface">24/7</span>
+<p class="text-xs text-on-surface-variant font-medium uppercase tracking-wider">Voice Ordering</p>
+</div>
+</div>
+</section>
+<!-- Right Section: Auth Form -->
+<section class="w-full">
+<div class="bg-surface-container-lowest rounded-xl shadow-[0px_12px_32px_rgba(25,28,29,0.06)] p-8 md:p-12 space-y-8">
+<!-- Toggle Tab -->
+<div class="flex p-1 bg-surface-container-high rounded-full w-fit mx-auto">
+<button class="px-8 py-2 text-sm font-bold rounded-full transition-all bg-surface-container-lowest text-on-surface shadow-sm">Login</button>
+<button class="px-8 py-2 text-sm font-medium rounded-full transition-all text-on-surface-variant hover:text-on-surface">Signup</button>
+</div>
+<div class="space-y-2 text-center">
+<h3 class="text-2xl font-bold text-on-surface">Welcome back</h3>
+<p class="text-sm text-on-surface-variant">Enter your credentials to access your dashboard</p>
+</div>
+<!-- Role Selection -->
+<div class="grid grid-cols-2 gap-4">
+<button class="flex flex-col items-center gap-3 p-5 rounded-xl border-2 border-primary bg-primary/5 transition-all">
+<span class="material-symbols-outlined text-primary" data-icon="storefront">storefront</span>
+<span class="text-sm font-bold text-on-surface">Vendor</span>
+</button>
+<button class="flex flex-col items-center gap-3 p-5 rounded-xl ghost-border bg-surface-container-low hover:bg-surface-container-high transition-all group">
+<span class="material-symbols-outlined text-on-surface-variant group-hover:text-on-surface" data-icon="conveyor_belt">conveyor_belt</span>
+<span class="text-sm font-medium text-on-surface-variant group-hover:text-on-surface">Supplier</span>
+</button>
+</div>
+<!-- Input Fields -->
+<form class="space-y-5" onsubmit="return false;">
+<div class="space-y-1.5">
+<label class="text-xs font-bold uppercase tracking-wider text-on-surface-variant px-1" for="email">Email Address</label>
+<div class="relative">
+<span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg" data-icon="mail">mail</span>
+<input class="w-full pl-12 pr-4 py-3.5 bg-surface-container-high rounded-lg border-none focus:ring-0 focus:border-b-2 focus:border-primary transition-all text-sm font-medium text-on-surface placeholder:text-outline/50" id="email" placeholder="name@company.com" type="email"/>
+</div>
+</div>
+<div class="space-y-1.5">
+<div class="flex justify-between items-center px-1">
+<label class="text-xs font-bold uppercase tracking-wider text-on-surface-variant" for="password">Password</label>
+<a class="text-xs font-bold text-primary hover:underline" href="#">Forgot?</a>
+</div>
+<div class="relative">
+<span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-lg" data-icon="lock">lock</span>
+<input class="w-full pl-12 pr-4 py-3.5 bg-surface-container-high rounded-lg border-none focus:ring-0 focus:border-b-2 focus:border-primary transition-all text-sm font-medium text-on-surface placeholder:text-outline/50" id="password" placeholder="••••••••" type="password"/>
+</div>
+</div>
+<div class="pt-2 space-y-4">
+<button class="w-full h-12 signature-gradient text-white font-bold rounded-lg shadow-lg shadow-primary/20 hover:opacity-90 active:scale-[0.98] transition-all" type="submit">
+                            Sign In to SmartVendor
+                        </button>
+<div class="flex items-center gap-4 py-2">
+<div class="h-px flex-1 bg-outline-variant/30"></div>
+<span class="text-[10px] font-bold uppercase tracking-widest text-outline">Or Continue With</span>
+<div class="h-px flex-1 bg-outline-variant/30"></div>
+</div>
+<button class="w-full h-12 ghost-border rounded-lg flex items-center justify-center gap-3 hover:bg-surface-container-low active:scale-[0.98] transition-all" type="button">
+<svg class="w-5 h-5" viewbox="0 0 24 24">
+<path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"></path>
+<path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"></path>
+<path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" fill="#FBBC05"></path>
+<path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"></path>
+</svg>
+<span class="text-sm font-bold text-on-surface">Login with Google</span>
+</button>
+</div>
+</form>
+<p class="text-center text-xs text-on-surface-variant font-medium">
+                    By accessing SmartVendor AI, you agree to our <a class="text-primary font-bold hover:underline" href="#">Terms of Service</a> and <a class="text-primary font-bold hover:underline" href="#">Privacy Policy</a>.
+                </p>
+</div>
+</section>
+</main>
+<!-- Background Decorative Elements -->
+<div class="fixed top-0 right-0 w-1/3 h-1/2 bg-primary/5 -z-10 blur-[120px] rounded-full"></div>
+<div class="fixed bottom-0 left-0 w-1/4 h-1/3 bg-secondary/5 -z-10 blur-[100px] rounded-full"></div>
+<!-- Footer Security Trust Badges -->
+<footer class="fixed bottom-8 w-full px-8 flex justify-center md:justify-end items-center gap-8 opacity-40 grayscale pointer-events-none">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-sm" data-icon="verified_user">verified_user</span>
+<span class="text-[10px] font-bold uppercase tracking-widest">SOC2 COMPLIANT</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-sm" data-icon="lock_reset">lock_reset</span>
+<span class="text-[10px] font-bold uppercase tracking-widest">AES-256 ENCRYPTED</span>
+</div>
+</footer>
+</body></html>
